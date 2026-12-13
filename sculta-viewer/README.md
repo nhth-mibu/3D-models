@@ -3,7 +3,8 @@
 A small desktop playground for [Sculta](https://github.com/wrong-nebula/sculta) scripts, written in Rust with [iced](https://iced.rs).
 It does what the browser playground does, offline:
 
-- Edit a `.sculta` script (syntax-coloured), open and save files, or drop a file on the window
+- Edit a `.sculta` script (syntax-coloured, JetBrainsMono Nerd Font when installed with adjustable font size), open and save files, or drop a file on the window
+- Resizable/collapsible editor drawer (`Ctrl/Cmd+B` or drag the divider) and UI zoom (`80%`–`200%`, `Ctrl/Cmd` + `+`/`-`/`0`)
 - Presets: Sculta examples plus two of the Duo Tesla stands
 - **Run** (`Ctrl/Cmd+Enter`) and see every part in 3D
 - Smooth, flat and wireframe shading

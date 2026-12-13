@@ -15,8 +15,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use iced::widget::{
-    button, checkbox, column, container, mouse_area, pick_list, row, scrollable, text, text_editor,
-    Space,
+    button, checkbox, column, container, mouse_area, pane_grid, pick_list, row, scrollable, text,
+    text_editor, Space,
 };
 use iced::{
     event, keyboard, mouse, window, Element, Event, Font, Length, Point, Size, Subscription, Task,
@@ -27,12 +27,20 @@ use sculta_core::{Observation, Scene};
 use render::{Camera, RenderBuffers, Shading, ViewMesh};
 
 const SCROLL_SETTLE_DELAY: Duration = Duration::from_millis(160);
+const DEFAULT_EDITOR_FONT_SIZE: f32 = 15.0;
+const MIN_EDITOR_FONT_SIZE: f32 = 10.0;
+const MAX_EDITOR_FONT_SIZE: f32 = 32.0;
+const EDITOR_FONT_STEP: f32 = 1.0;
+const DEFAULT_SPLIT_RATIO: f32 = 0.42;
+const MIN_SPLIT_RATIO: f32 = 0.15;
+const MAX_SPLIT_RATIO: f32 = 0.85;
 
 fn main() -> iced::Result {
     iced::application(App::boot, App::update, App::view)
         .title(App::title)
         .subscription(App::subscription)
         .theme(App::theme)
+        .scale_factor(App::scale_factor)
         .window_size(Size::new(1280.0, 800.0))
         .exit_on_close_request(false)
         .run()
@@ -94,6 +102,121 @@ enum PendingAction {
     CloseWindow(window::Id),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Pane {
+    Editor,
+    Viewport,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum UiZoom {
+    Z80,
+    Z90,
+    Z100,
+    Z110,
+    Z120,
+    Z130,
+    Z140,
+    Z150,
+    Z160,
+    Z175,
+    Z200,
+}
+
+impl UiZoom {
+    const ALL: [UiZoom; 11] = [
+        UiZoom::Z80,
+        UiZoom::Z90,
+        UiZoom::Z100,
+        UiZoom::Z110,
+        UiZoom::Z120,
+        UiZoom::Z130,
+        UiZoom::Z140,
+        UiZoom::Z150,
+        UiZoom::Z160,
+        UiZoom::Z175,
+        UiZoom::Z200,
+    ];
+    const DEFAULT: UiZoom = UiZoom::Z100;
+
+    fn percent(self) -> u16 {
+        match self {
+            UiZoom::Z80 => 80,
+            UiZoom::Z90 => 90,
+            UiZoom::Z100 => 100,
+            UiZoom::Z110 => 110,
+            UiZoom::Z120 => 120,
+            UiZoom::Z130 => 130,
+            UiZoom::Z140 => 140,
+            UiZoom::Z150 => 150,
+            UiZoom::Z160 => 160,
+            UiZoom::Z175 => 175,
+            UiZoom::Z200 => 200,
+        }
+    }
+
+    fn factor(self) -> f32 {
+        f32::from(self.percent()) / 100.0
+    }
+
+    fn step_in(self) -> Self {
+        let idx = Self::ALL.iter().position(|&z| z == self).unwrap_or(2);
+        Self::ALL[(idx + 1).min(Self::ALL.len() - 1)]
+    }
+
+    fn step_out(self) -> Self {
+        let idx = Self::ALL.iter().position(|&z| z == self).unwrap_or(2);
+        Self::ALL[idx.saturating_sub(1)]
+    }
+}
+
+impl std::fmt::Display for UiZoom {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}%", self.percent())
+    }
+}
+
+/// Pick JetBrainsMono Nerd Font when installed on the host, otherwise fall back
+/// to the system monospace font.
+fn resolve_editor_font() -> Font {
+    const CANDIDATES: [&str; 4] = [
+        "JetBrainsMono Nerd Font",
+        "JetBrainsMono Nerd Font Mono",
+        "JetBrainsMono NF",
+        "JetBrains Mono",
+    ];
+    if let Ok(mut fs) = iced::advanced::graphics::text::font_system().write() {
+        let db = fs.raw().db();
+        for candidate in CANDIDATES {
+            let found = db.faces().any(|face| {
+                face.families
+                    .iter()
+                    .any(|(family, _)| family.eq_ignore_ascii_case(candidate))
+            });
+            if found {
+                return Font::with_name(candidate);
+            }
+        }
+    }
+    Font::MONOSPACE
+}
+
+fn default_panes() -> pane_grid::State<Pane> {
+    pane_grid::State::with_configuration(pane_grid::Configuration::Split {
+        axis: pane_grid::Axis::Vertical,
+        ratio: DEFAULT_SPLIT_RATIO,
+        a: Box::new(pane_grid::Configuration::Pane(Pane::Editor)),
+        b: Box::new(pane_grid::Configuration::Pane(Pane::Viewport)),
+    })
+}
+
+fn splitter_style(theme: &Theme) -> pane_grid::Style {
+    let mut style = pane_grid::default(theme);
+    style.hovered_split.width = 3.0;
+    style.picked_split.width = 3.0;
+    style
+}
+
 #[derive(Debug, Clone)]
 enum Message {
     Edit(text_editor::Action),
@@ -116,6 +239,15 @@ enum Message {
     Scrolled(mouse::ScrollDelta),
     ScrollCheck,
     ResetView,
+    PaneResized(pane_grid::ResizeEvent),
+    ToggleEditor,
+    EditorFontSmaller,
+    EditorFontLarger,
+    EditorFontReset,
+    UiZoom(UiZoom),
+    ZoomIn,
+    ZoomOut,
+    ZoomReset,
     Modifiers(keyboard::Modifiers),
     WindowUnfocused,
     CloseRequested(window::Id),
@@ -157,24 +289,82 @@ struct App {
     startup_error: Option<String>,
     scroll_deadline: Option<Instant>,
     scroll_timer_active: bool,
+    panes: pane_grid::State<Pane>,
+    editor_open: bool,
+    editor_font: Font,
+    editor_font_size: f32,
+    ui_zoom: UiZoom,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CommandShortcut {
+    Open,
+    Save,
+    SaveAs,
+    Run,
+    ToggleEditor,
+    ZoomIn,
+    ZoomOut,
+    ZoomReset,
+}
+
+fn match_command_shortcut(
+    key: &keyboard::Key,
+    physical_key: keyboard::key::Physical,
+    modifiers: keyboard::Modifiers,
+) -> Option<CommandShortcut> {
+    if !modifiers.command() || modifiers.alt() {
+        return None;
+    }
+    if matches!(key.as_ref(), keyboard::Key::Named(keyboard::key::Named::Enter)) {
+        return Some(CommandShortcut::Run);
+    }
+    let ch = key
+        .to_latin(physical_key)
+        .or_else(|| match key.as_ref() {
+            keyboard::Key::Character(s) => s.chars().next(),
+            _ => None,
+        })
+        .map(|c| c.to_ascii_lowercase());
+    if let Some(c) = ch {
+        match c {
+            'o' => return Some(CommandShortcut::Open),
+            's' => {
+                return Some(if modifiers.shift() {
+                    CommandShortcut::SaveAs
+                } else {
+                    CommandShortcut::Save
+                });
+            }
+            'b' => return Some(CommandShortcut::ToggleEditor),
+            '=' | '+' => return Some(CommandShortcut::ZoomIn),
+            '-' => return Some(CommandShortcut::ZoomOut),
+            '0' => return Some(CommandShortcut::ZoomReset),
+            _ => {}
+        }
+    }
+    match physical_key {
+        keyboard::key::Physical::Code(
+            keyboard::key::Code::Equal | keyboard::key::Code::NumpadAdd,
+        ) => Some(CommandShortcut::ZoomIn),
+        keyboard::key::Physical::Code(
+            keyboard::key::Code::Minus | keyboard::key::Code::NumpadSubtract,
+        ) => Some(CommandShortcut::ZoomOut),
+        keyboard::key::Physical::Code(
+            keyboard::key::Code::Digit0 | keyboard::key::Code::Numpad0,
+        ) => Some(CommandShortcut::ZoomReset),
+        _ => None,
+    }
 }
 
 fn editor_key_binding(key_press: text_editor::KeyPress) -> Option<text_editor::Binding<Message>> {
-    if key_press.modifiers.command()
-        && (matches!(
-            key_press.key.as_ref(),
-            keyboard::Key::Named(keyboard::key::Named::Enter)
-        ) || matches!(
-            key_press.modified_key.as_ref(),
-            keyboard::Key::Named(keyboard::key::Named::Enter)
-        ) || matches!(
-            key_press.key.to_latin(key_press.physical_key),
-            Some('o' | 's')
-        ) || matches!(
-            key_press.key.as_ref(),
-            keyboard::Key::Character(c)
-                if c.eq_ignore_ascii_case("o") || c.eq_ignore_ascii_case("s")
-        ))
+    if match_command_shortcut(&key_press.key, key_press.physical_key, key_press.modifiers).is_some()
+        || (key_press.modifiers.command()
+            && !key_press.modifiers.alt()
+            && matches!(
+                key_press.modified_key.as_ref(),
+                keyboard::Key::Named(keyboard::key::Named::Enter)
+            ))
     {
         return None;
     }
@@ -186,21 +376,20 @@ fn global_events(event: Event, _status: event::Status, id: window::Id) -> Option
         Event::Keyboard(keyboard::Event::ModifiersChanged(m)) => Some(Message::Modifiers(m)),
         Event::Keyboard(keyboard::Event::KeyPressed {
             key,
+            physical_key,
             modifiers,
             repeat: false,
             ..
-        }) if modifiers.command() =>
-        {
-            match key.as_ref() {
-                keyboard::Key::Character(c) if c.eq_ignore_ascii_case("o") => Some(Message::Open),
-                keyboard::Key::Character(c) if c.eq_ignore_ascii_case("s") && modifiers.shift() => {
-                    Some(Message::SaveAs)
-                }
-                keyboard::Key::Character(c) if c.eq_ignore_ascii_case("s") => Some(Message::Save),
-                keyboard::Key::Named(keyboard::key::Named::Enter) => Some(Message::Run),
-                _ => None,
-            }
-        }
+        }) => match match_command_shortcut(&key, physical_key, modifiers)? {
+            CommandShortcut::Open => Some(Message::Open),
+            CommandShortcut::Save => Some(Message::Save),
+            CommandShortcut::SaveAs => Some(Message::SaveAs),
+            CommandShortcut::Run => Some(Message::Run),
+            CommandShortcut::ToggleEditor => Some(Message::ToggleEditor),
+            CommandShortcut::ZoomIn => Some(Message::ZoomIn),
+            CommandShortcut::ZoomOut => Some(Message::ZoomOut),
+            CommandShortcut::ZoomReset => Some(Message::ZoomReset),
+        },
         Event::Window(window::Event::FileDropped(path)) => Some(Message::Dropped(path)),
         Event::Window(window::Event::Unfocused) => Some(Message::WindowUnfocused),
         Event::Window(window::Event::CloseRequested) => Some(Message::CloseRequested(id)),
@@ -276,8 +465,31 @@ impl App {
             startup_error,
             scroll_deadline: None,
             scroll_timer_active: false,
+            panes: default_panes(),
+            editor_open: true,
+            editor_font: resolve_editor_font(),
+            editor_font_size: DEFAULT_EDITOR_FONT_SIZE,
+            ui_zoom: UiZoom::DEFAULT,
         };
         (app, Task::done(Message::Run))
+    }
+
+    fn scale_factor(&self) -> f32 {
+        self.ui_zoom.factor()
+    }
+
+    fn bump_scroll_timer(&mut self) -> Task<Message> {
+        self.scroll_deadline = Some(Instant::now() + SCROLL_SETTLE_DELAY);
+        if !self.scroll_timer_active {
+            self.scroll_timer_active = true;
+            return Task::perform(
+                async {
+                    std::thread::sleep(SCROLL_SETTLE_DELAY);
+                },
+                |_| Message::ScrollCheck,
+            );
+        }
+        Task::none()
     }
 
     fn is_dirty(&self) -> bool {
@@ -728,17 +940,7 @@ impl App {
                     mouse::ScrollDelta::Pixels { y, .. } => y / 40.0,
                 };
                 self.camera.zoom(steps);
-                let deadline = Instant::now() + SCROLL_SETTLE_DELAY;
-                self.scroll_deadline = Some(deadline);
-                if !self.scroll_timer_active {
-                    self.scroll_timer_active = true;
-                    return Task::perform(
-                        async {
-                            std::thread::sleep(SCROLL_SETTLE_DELAY);
-                        },
-                        |_| Message::ScrollCheck,
-                    );
-                }
+                return self.bump_scroll_timer();
             }
             Message::ScrollCheck => {
                 if let Some(deadline) = self.scroll_deadline {
@@ -760,6 +962,37 @@ impl App {
                 if let Some(m) = &self.mesh {
                     self.camera = Camera::fit(m);
                 }
+            }
+            Message::PaneResized(pane_grid::ResizeEvent { split, ratio }) => {
+                self.panes
+                    .resize(split, ratio.clamp(MIN_SPLIT_RATIO, MAX_SPLIT_RATIO));
+                return self.bump_scroll_timer();
+            }
+            Message::ToggleEditor => {
+                self.editor_open = !self.editor_open;
+            }
+            Message::EditorFontSmaller => {
+                self.editor_font_size = (self.editor_font_size - EDITOR_FONT_STEP)
+                    .clamp(MIN_EDITOR_FONT_SIZE, MAX_EDITOR_FONT_SIZE);
+            }
+            Message::EditorFontLarger => {
+                self.editor_font_size = (self.editor_font_size + EDITOR_FONT_STEP)
+                    .clamp(MIN_EDITOR_FONT_SIZE, MAX_EDITOR_FONT_SIZE);
+            }
+            Message::EditorFontReset => {
+                self.editor_font_size = DEFAULT_EDITOR_FONT_SIZE;
+            }
+            Message::UiZoom(z) => {
+                self.ui_zoom = z;
+            }
+            Message::ZoomIn => {
+                self.ui_zoom = self.ui_zoom.step_in();
+            }
+            Message::ZoomOut => {
+                self.ui_zoom = self.ui_zoom.step_out();
+            }
+            Message::ZoomReset => {
+                self.ui_zoom = UiZoom::DEFAULT;
             }
             Message::Modifiers(m) => self.modifiers = m,
             Message::WindowUnfocused => {
@@ -790,46 +1023,36 @@ impl App {
         Task::none()
     }
 
-    fn view(&self) -> Element<'_, Message> {
-        let export_widget: Element<'_, Message> = if self.exporting {
-            container(text("Exporting…").size(13))
-                .padding([4, 8])
-                .into()
-        } else {
-            pick_list(&Format::ALL[..], None::<Format>, Message::Export)
-                .placeholder("Export")
-                .into()
-        };
-
-        let toolbar = row![
-            button("Open").on_press(Message::Open),
-            button("Save").on_press(Message::Save),
-            button("Save as").on_press(Message::SaveAs),
-            pick_list(&presets::ALL[..], self.preset, Message::Preset).placeholder("Presets"),
+    fn view_editor_pane(&self) -> Element<'_, Message> {
+        let editor_header = row![
+            text("Editor").size(12).style(text::secondary),
             Space::new().width(Length::Fill),
-            checkbox(self.strict)
-                .label("Strict")
-                .on_toggle(Message::ToggleStrict),
-            pick_list(&Shading::ALL[..], Some(self.shading), Message::Shading),
-            export_widget,
-            button(if self.running { "Running…" } else { "▶ Run" })
-                .on_press_maybe((!self.running).then_some(Message::Run))
-                .style(button::success),
+            button("A−")
+                .padding([2, 6])
+                .on_press(Message::EditorFontSmaller),
+            button(text(format!("{}px", self.editor_font_size.round() as u32)))
+                .padding([2, 6])
+                .style(button::secondary)
+                .on_press(Message::EditorFontReset),
+            button("A+")
+                .padding([2, 6])
+                .on_press(Message::EditorFontLarger),
         ]
-        .spacing(8)
+        .spacing(4)
         .align_y(iced::Alignment::Center);
 
         let editor = text_editor(&self.editor)
             .on_action(Message::Edit)
             .key_binding(editor_key_binding)
-            .font(Font::MONOSPACE)
-            .size(13)
+            .font(self.editor_font)
+            .size(self.editor_font_size)
             .height(Length::Fill)
             .highlight("py", iced::highlighter::Theme::Base16Ocean);
 
+        let log_size = (self.editor_font_size - 2.0).clamp(11.0, 24.0);
         let log = scrollable(
             column(self.log.iter().map(|(err, l)| {
-                let t = text(l.clone()).size(12).font(Font::MONOSPACE);
+                let t = text(l.clone()).size(log_size).font(self.editor_font);
                 if *err {
                     t.style(text::danger).into()
                 } else {
@@ -841,10 +1064,18 @@ impl App {
         .height(Length::Fixed(140.0))
         .width(Length::Fill);
 
-        let left = column![editor, container(log).padding(6).style(container::bordered_box)]
-            .spacing(8)
-            .width(Length::FillPortion(2));
+        column![
+            editor_header,
+            editor,
+            container(log).padding(6).style(container::bordered_box),
+        ]
+        .spacing(6)
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .into()
+    }
 
+    fn view_viewport_pane(&self) -> Element<'_, Message> {
         let interactive = self.drag.is_some() || self.scroll_deadline.is_some();
         let viewport = gpu::ViewportWidget::element(
             self.mesh.clone(),
@@ -890,7 +1121,7 @@ impl App {
         ]
         .spacing(2);
 
-        let right = column![
+        column![
             container(viewport)
                 .width(Length::Fill)
                 .height(Length::Fill)
@@ -898,7 +1129,44 @@ impl App {
             stats
         ]
         .spacing(6)
-        .width(Length::FillPortion(3));
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .into()
+    }
+
+    fn view(&self) -> Element<'_, Message> {
+        let export_widget: Element<'_, Message> = if self.exporting {
+            container(text("Exporting…").size(13))
+                .padding([4, 8])
+                .into()
+        } else {
+            pick_list(&Format::ALL[..], None::<Format>, Message::Export)
+                .placeholder("Export")
+                .into()
+        };
+
+        let toolbar = row![
+            button(if self.editor_open { "◀" } else { "▶ Editor" })
+                .on_press(Message::ToggleEditor),
+            button("Open").on_press(Message::Open),
+            button("Save").on_press(Message::Save),
+            button("Save as").on_press(Message::SaveAs),
+            pick_list(&presets::ALL[..], self.preset, Message::Preset).placeholder("Presets"),
+            checkbox(self.strict)
+                .label("Strict")
+                .on_toggle(Message::ToggleStrict),
+            pick_list(&Shading::ALL[..], Some(self.shading), Message::Shading),
+            pick_list(&UiZoom::ALL[..], Some(self.ui_zoom), Message::UiZoom),
+            export_widget,
+            button(if self.running { "Running…" } else { "▶ Run" })
+                .on_press_maybe((!self.running).then_some(Message::Run))
+                .style(button::success),
+        ]
+        .spacing(6)
+        .align_y(iced::Alignment::Center)
+        .width(Length::Fill)
+        .wrap()
+        .vertical_spacing(6);
 
         let mut root_col = column![toolbar].spacing(10).padding(10);
         if let Some(action) = &self.pending_action {
@@ -930,9 +1198,25 @@ impl App {
             root_col = root_col.push(banner);
         }
 
-        root_col
-            .push(row![left, right].spacing(10).height(Length::Fill))
+        let body: Element<'_, Message> = if self.editor_open {
+            pane_grid(&self.panes, |_id, pane, _is_maximized| {
+                let content = match pane {
+                    Pane::Editor => self.view_editor_pane(),
+                    Pane::Viewport => self.view_viewport_pane(),
+                };
+                pane_grid::Content::new(content)
+            })
+            .spacing(10)
+            .min_size(120.0)
+            .on_resize(0, Message::PaneResized)
+            .style(splitter_style)
+            .height(Length::Fill)
             .into()
+        } else {
+            self.view_viewport_pane()
+        };
+
+        root_col.push(body).into()
     }
 }
 
@@ -1100,6 +1384,11 @@ mod tests {
             startup_error: None,
             scroll_deadline: None,
             scroll_timer_active: false,
+            panes: default_panes(),
+            editor_open: true,
+            editor_font: Font::MONOSPACE,
+            editor_font_size: DEFAULT_EDITOR_FONT_SIZE,
+            ui_zoom: UiZoom::DEFAULT,
         }
     }
 
@@ -1184,6 +1473,102 @@ mod tests {
                 Some("s"),
             )),
             Some(text_editor::Binding::Insert('s'))
+        ));
+
+        for (key, code, ch) in [
+            (keyboard::Key::Character("b".into()), keyboard::key::Code::KeyB, Some("b")),
+            (keyboard::Key::Character("=".into()), keyboard::key::Code::Equal, Some("=")),
+            (keyboard::Key::Character("+".into()), keyboard::key::Code::Equal, Some("+")),
+            (keyboard::Key::Character("-".into()), keyboard::key::Code::Minus, Some("-")),
+            (keyboard::Key::Character("0".into()), keyboard::key::Code::Digit0, Some("0")),
+        ] {
+            assert!(editor_key_binding(make_key_press(
+                key,
+                keyboard::key::Physical::Code(code),
+                cmd,
+                ch,
+            ))
+            .is_none());
+        }
+
+        assert!(matches!(
+            editor_key_binding(make_key_press(
+                keyboard::Key::Character("s".into()),
+                keyboard::key::Physical::Code(keyboard::key::Code::KeyS),
+                cmd | keyboard::Modifiers::ALT,
+                Some("ß"),
+            )),
+            Some(text_editor::Binding::Insert('ß'))
+        ));
+    }
+
+    #[test]
+    fn ui_zoom_steps_and_formatting() {
+        assert_eq!(UiZoom::DEFAULT, UiZoom::Z100);
+        assert_eq!(UiZoom::DEFAULT.factor(), 1.0);
+        assert_eq!(UiZoom::Z110.to_string(), "110%");
+        assert_eq!(UiZoom::Z120.to_string(), "120%");
+        assert_eq!(UiZoom::Z100.step_in(), UiZoom::Z110);
+        assert_eq!(UiZoom::Z110.step_in(), UiZoom::Z120);
+        assert_eq!(UiZoom::Z100.step_out(), UiZoom::Z90);
+        assert_eq!(UiZoom::Z80.step_out(), UiZoom::Z80);
+        assert_eq!(UiZoom::Z200.step_in(), UiZoom::Z200);
+    }
+
+    #[test]
+    fn editor_font_size_clamps_and_resets() {
+        let mut app = test_app("box(1)");
+        assert_eq!(app.editor_font_size, DEFAULT_EDITOR_FONT_SIZE);
+
+        for _ in 0..40 {
+            let _ = app.update(Message::EditorFontLarger);
+        }
+        assert_eq!(app.editor_font_size, MAX_EDITOR_FONT_SIZE);
+
+        for _ in 0..40 {
+            let _ = app.update(Message::EditorFontSmaller);
+        }
+        assert_eq!(app.editor_font_size, MIN_EDITOR_FONT_SIZE);
+
+        let _ = app.update(Message::EditorFontReset);
+        assert_eq!(app.editor_font_size, DEFAULT_EDITOR_FONT_SIZE);
+    }
+
+    #[test]
+    fn pane_resize_clamps_and_toggle_preserves_state() {
+        let mut app = test_app("box(1)");
+        assert!(app.editor_open);
+        let split = match app.panes.layout() {
+            pane_grid::Node::Split { id, .. } => *id,
+            pane_grid::Node::Pane(_) => panic!("expected split layout"),
+        };
+
+        let _ = app.update(Message::PaneResized(pane_grid::ResizeEvent {
+            split,
+            ratio: 0.99,
+        }));
+        assert!(app.scroll_deadline.is_some());
+        if let pane_grid::Node::Split { ratio, .. } = app.panes.layout() {
+            assert!((*ratio - MAX_SPLIT_RATIO).abs() < 1e-6);
+        } else {
+            panic!("expected split layout");
+        }
+
+        let _ = app.update(Message::ToggleEditor);
+        assert!(!app.editor_open);
+        if let pane_grid::Node::Split { ratio, .. } = app.panes.layout() {
+            assert!((*ratio - MAX_SPLIT_RATIO).abs() < 1e-6);
+        }
+        let _ = app.update(Message::ToggleEditor);
+        assert!(app.editor_open);
+    }
+
+    #[test]
+    fn resolve_editor_font_returns_valid_font() {
+        let font = resolve_editor_font();
+        assert!(matches!(
+            font.family,
+            iced::font::Family::Name(_) | iced::font::Family::Monospace
         ));
     }
 
