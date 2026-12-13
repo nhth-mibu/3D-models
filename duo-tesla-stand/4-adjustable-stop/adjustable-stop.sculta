@@ -1,0 +1,81 @@
+units("mm")
+# Duo Tesla stand, design 4: adjustable stop (tune without reprinting)
+# Coordinates (assembled): ledge face at y=0, pad at z=0, phone lies toward +y.
+# Two pieces: BASE (U-frame against the ledge, toothed rails beside the phone)
+# and SLIDER (stop that cups the Duo's bottom end; lifts out and drops back in
+# the rails at any 2 mm step from D_MIN to D_MAX).
+
+# ---- parameters ----
+SHIFT  = 20      # stop setting shown in the assembled/check views (ledge -> phone bottom)
+D_MIN  = 12      # nearest setting
+D_MAX  = 30      # farthest setting
+STEP   = 2       # detent pitch (= tooth pitch)
+SLOT_W = 108     # width of one charging slot; back bar = SLOT_W - 1 to centre the base
+PW = 84.1        # folded Duo width
+PL = 117.8       # folded Duo length
+PT = 11.3        # folded Duo thickness
+PR = 11.52       # Duo plan corner radius
+PC = 0.5         # clearance around the phone, per side
+CL = 0.3         # sliding-fit clearance (tooth flank to flank, normal)
+H  = 4           # rail / side-guide height (<= 4 near the phone)
+STOP_H = 8       # height of the stop wall behind the phone
+TS = 6           # stop wall depth (y), behind the phone
+LS = 16          # slider shoe length (y), multiple of STEP
+SW = 2.5         # shoe width outside the phone (x)
+TD = 1.8         # tooth depth
+AW = 5           # base arm wall width (outside the teeth)
+BB = 5           # back bar depth (y), must be <= D_MIN - TS - CL
+USB_W = 13       # USB-C cable notch width
+FLOOR = 2        # material left under the notch in the slider
+BFLOOR = 1.6     # material left under the notch in the back bar
+TXT = 2.6        # scale digit height
+ENG = 0.6        # engraving depth
+CH = 2           # chamfer on the top front edge of the stop wall
+PRINT = 1        # 1 = lay both pieces flat side by side for printing, 0 = assembled at SHIFT
+GAP = 8          # gap between the pieces on the bed
+RB = 12          # plan corner radius at the ledge end (matches the pad's rounded corners)
+RE = 4           # plan corner radius at the far ends of the arms
+
+# ---- derived ----
+HP  = STEP / 2
+HW  = PW / 2 + PC                        # cup half width (phone + clearance)
+XR  = HW + SW                            # slider tooth root line
+DX  = CL * sqrt(TD * TD + HP * HP) / HP  # x offset that gives CL normal clearance on the flanks
+XBT = XR + DX                            # base tooth tip line
+XBR = XBT + TD                           # base tooth root line
+AO  = XBR + AW                           # base outer edge
+BWH = max(SLOT_W / 2 - 0.5, AO + 0.5)    # back bar half width
+LA  = D_MAX - TS + LS + STEP             # arm length from the ledge
+N   = floor((LA - BB) / HP)              # half-pitch points along a base rack
+M   = LS / HP                            # half-pitch points along a slider shoe
+AX  = (XBR + BWH) / 2                    # centre line of the arm tops (scale)
+
+# ---- base: one plan polygon, extruded ----
+_rin = [(XBT + TD * (k % 2), LA - k * HP) for k in range(N + 1)]
+_lin = [(-(XBT + TD * ((N - k) % 2)), LA - (N - k) * HP) for k in range(N + 1)]
+def arc(cx, cy, r, a0, a1, n=10) = [(cx + r * cos((a0 + (a1 - a0) * i / n) * pi / 180), cy + r * sin((a0 + (a1 - a0) * i / n) * pi / 180)) for i in range(n + 1)]
+_bpoly = arc(BWH - RB, RB, RB, -90, 0) + arc(BWH - RE, LA - RE, RE, 0, 90, 6) + _rin + _lin + arc(-BWH + RE, LA - RE, RE, 90, 180, 6) + arc(-BWH + RB, RB, RB, 180, 270)
+_nums_r = [text3d("" + (D_MIN + 4 * i), height=TXT, depth=ENG + 1) | align(x, center, AX) | align(y, center, D_MIN + 4 * i) | align_z0(H - ENG) for i in range(floor((D_MAX - D_MIN) / 4) + 1)]
+_nums_l = [text3d("" + (D_MIN + STEP + 4 * i), height=TXT, depth=ENG + 1) | align(x, center, -AX) | align(y, center, D_MIN + STEP + 4 * i) | align_z0(H - ENG) for i in range(floor((D_MAX - D_MIN - STEP) / 4) + 1)]
+base = extrude2d(_bpoly, 0, H)
+  | cut(box(USB_W, BB + 2, H, at=(0, BB / 2, BFLOOR + H / 2)))
+  | cut(_nums_r)
+  | cut(_nums_l)
+  | mat("base_petg", color=(0.55, 0.58, 0.62), roughness=0.6)
+
+# ---- slider (built at D = SHIFT) ----
+D = SHIFT
+YS0 = D - TS
+_sr = [(XR + TD * (k % 2), YS0 + k * HP) for k in range(M + 1)]
+_sl = [(-(XR + TD * ((M - k) % 2)), YS0 + (M - k) * HP) for k in range(M + 1)]
+_cup = box(2 * HW, PL + 2 * PC, 40) | bevel(vertical, PR + PC, segs=8) | move(0, D + (PL + 2 * PC) / 2, 0)
+_ch = box(2 * XR + 10, CH * sqrt(2), CH * sqrt(2)) | rot(45, 0, 0) | move(0, D, STOP_H)
+slider = extrude2d(_sr + _sl, 0, H)
+  | add(box(2 * (XR - 0.5), TS - 0.6, STOP_H - 1, at=(0, D - (TS - 0.6) / 2, 1 + (STOP_H - 1) / 2)))
+  | cut(_cup)
+  | cut(_ch)
+  | cut(box(USB_W, TS + LS, STOP_H, at=(0, D, FLOOR + STOP_H / 2)))
+  | mat("slider_petg", color=(0.85, 0.45, 0.15), roughness=0.5)
+
+# ---- print layout: slider beside (in front of) the base, both flat ----
+slider = slider | move(0, PRINT * (-(D + LS - TS) - GAP), 0)

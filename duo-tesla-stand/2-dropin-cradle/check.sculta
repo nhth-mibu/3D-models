@@ -1,0 +1,83 @@
+# Drop-in cradle frame for a folded iPhone Duo in one Tesla Model Y Juniper charging slot
+# X = across the slot (centred), Y = along the slot from the car ledge (y=0), Z = up (pad = 0)
+# Print orientation = as modelled: flat bottom on the bed.
+units("mm")
+
+# ---- user parameters (measure your car, change, re-export) ----
+SLOT_W = 108.0     # outer width of the cradle = measured slot width
+SHIFT  = 20.0      # front bar depth: car ledge -> phone bottom edge
+CL     = 0.5       # clearance per side around the phone
+
+# ---- phone (folded) ----
+PW = 84.1
+PL = 117.8
+PR = 11.5          # plan-view corner radius
+
+# ---- frame ----
+FLOOR_T = 1.0      # perimeter floor strips (outside the phone footprint only)
+RAIL_H  = 4.0      # side rails: <= 4 near side button / hinge
+BAR_H   = 8.0      # front bar height
+END_H   = 10.0     # end stop height (camera end is lifted ~5.7 by the lenses)
+END_T   = 3.5      # end stop wall thickness
+VOL_GAP = 36.0     # gap in end stop for the volume buttons (centred, covers either side)
+GAP_Z   = 2.5      # low bridge left in the volume-button gap
+WALL    = 2.4      # outer walls of the front bar cells
+RIB     = 2.0      # ribs between front bar cells
+SCOOP_R = 40.0     # finger scoop radius in the rails
+SCOOP_Z = 1.6      # rail height left at the bottom of a scoop
+CR      = 3.0      # outer corner radius
+
+W_IN = PW + 2 * CL
+Y0   = SHIFT                     # phone bottom edge (slope pushes it against the bar)
+Y1   = SHIFT + PL + 2 * CL       # inner face of end stop
+L    = Y1 + END_T
+RW   = (SLOT_W - W_IN) / 2       # rail width
+RC   = PR + CL                   # pocket corner radius
+XR   = SLOT_W / 2 - RW / 2
+
+# floor ring (window cut later)
+_floor = box(SLOT_W, L, FLOOR_T, at=(0, L / 2, FLOOR_T / 2)) | bevel(vertical, CR, segs=6)
+
+# side rails (between bar and end stop)
+_rails = box(RW, Y1 - Y0 + 2, RAIL_H, at=[(XR, (Y0 + Y1) / 2, RAIL_H / 2), (-XR, (Y0 + Y1) / 2, RAIL_H / 2)])
+
+# front bar with open-top lightening cells
+_bar = box(SLOT_W, SHIFT, BAR_H, at=(0, SHIFT / 2, BAR_H / 2)) | bevel(vertical, CR, segs=6)
+NC = 5
+CW = (SLOT_W - 2 * WALL - (NC - 1) * RIB) / NC
+CD = SHIFT - 2 * WALL
+_cells = box(CW, CD, BAR_H, at=[(-SLOT_W / 2 + WALL + CW / 2 + i * (CW + RIB), SHIFT / 2, FLOOR_T + BAR_H / 2) for i in range(NC)]) | bevel(vertical, 1.0, segs=3)
+_bar = _bar | cut(_cells)
+
+# end stop with volume-button gap
+_end = box(SLOT_W, END_T, END_H, at=(0, L - END_T / 2, END_H / 2)) | bevel(vertical, 1.5, segs=4)
+_end = _end | cut(box(VOL_GAP, END_T + 4, END_H, at=(0, L - END_T / 2, GAP_Z + END_H / 2)))
+
+# corner posts: become curved fillet gussets once the rounded pocket is cut
+CB = RC + 2
+CX = SLOT_W / 2 - (W_IN / 2 - RC - 1)
+XC = SLOT_W / 2 - CX / 2
+_cf = box(CX, CB, BAR_H, at=[(XC, Y0 + CB / 2 - 1, BAR_H / 2), (-XC, Y0 + CB / 2 - 1, BAR_H / 2)])
+_ce = box(CX, CB, END_H, at=[(XC, Y1 - CB / 2 + 1, END_H / 2), (-XC, Y1 - CB / 2 + 1, END_H / 2)])
+
+# pocket: phone footprint + clearance, rounded corners, through everything
+_pk = [box(W_IN, PL + 2 * CL - 2 * RC, 60, at=(0, (Y0 + Y1) / 2, 20)),
+       box(W_IN - 2 * RC, PL + 2 * CL, 60, at=(0, (Y0 + Y1) / 2, 20)),
+       cyl(RC, 60, segs=64, at=[(W_IN / 2 - RC, Y0 + RC, 20), (-W_IN / 2 + RC, Y0 + RC, 20), (W_IN / 2 - RC, Y1 - RC, 20), (-W_IN / 2 + RC, Y1 - RC, 20)])]
+
+# finger scoops in both rails at phone mid-length
+_scoop = cyl(SCOOP_R, SLOT_W + 20, segs=96, axis=x, at=(0, (Y0 + Y1) / 2, SCOOP_Z + SCOOP_R))
+
+cradle = union([_floor, _rails, _bar, _end, _cf, _ce])
+  | cut(_pk)
+  | cut(_scoop)
+  | mat("petg", color=(0.55, 0.62, 0.70), roughness=0.6)
+
+# ---- check scene only: ghost of folded Duo resting tilted on the pad (lens rings down at camera end) ----
+TILT = atan(5.72 / (PL - 15.25)) * 180 / pi
+duo = box(PW, PL, 11.3, at=(0, PL / 2, 11.3 / 2)) | bevel(vertical, PR, segs=8) | bevel(top_rim, 2.0, segs=3)
+  | rot(TILT, 0, 0) | move(0, Y0 + 11.3 * sin(TILT * pi / 180) + 0.05, 0)
+  | mat("ghost", color=(0.95, 0.45, 0.2, 0.35), alpha=0.35)
+_coil = cyl(32, 0.4, segs=64, at=(0, Y0 + 56.5, 0.2))
+coil = _coil | mat("coil_keepout", color=(0.2, 0.7, 0.3))
+clearance(duo, cradle)

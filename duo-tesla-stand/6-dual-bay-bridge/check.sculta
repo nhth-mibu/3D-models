@@ -1,0 +1,94 @@
+units("mm")
+# ---- Shared parameters -----------------------------------------------------
+SHIFT  = 20.0
+SLOT_W = 108.0
+DIV_W  = 12.0
+DIV_H  = 6.5
+
+PW = 84.10
+PL = 117.80
+PT = 11.30
+PR = 11.52
+
+# ---- 1. Tesla Model Y Juniper Dual-Bay Charging Pad + Ledge + Divider ------
+_pad_base = box(2 * SLOT_W + DIV_W + 12, 188, 4.0)
+  | align(x, center, (SLOT_W + DIV_W) / 2)
+  | align(y, min, -8.0)
+  | align(z, max, 0.0)
+
+_front_ledge = box(2 * SLOT_W + DIV_W + 12, 8.0, 8.0)
+  | align(x, center, (SLOT_W + DIV_W) / 2)
+  | align(y, max, 0.0)
+  | align(z, min, 0.0)
+
+_left_wall = box(6.0, 180.0, 6.5)
+  | align(x, max, -SLOT_W / 2)
+  | align(y, min, 0.0)
+  | align(z, min, 0.0)
+
+_right_wall = box(6.0, 180.0, 6.5)
+  | align(x, min, SLOT_W / 2 + DIV_W + SLOT_W)
+  | align(y, min, 0.0)
+  | align(z, min, 0.0)
+
+_divider_ridge = box(DIV_W, 180.0, DIV_H)
+  | align(x, min, SLOT_W / 2)
+  | align(y, min, 0.0)
+  | align(z, min, 0.0)
+
+pad = union([_pad_base, _front_ledge, _left_wall, _right_wall, _divider_ridge])
+  | mat("tesla_pad", color=(0.16, 0.17, 0.19), roughness=0.85)
+
+# ---- 2. Spacer in position -------------------------------------------------
+spacer = load("dual-bay-bridge.stl")
+  | mat("petg_slate", color=(0.42, 0.40, 0.64), roughness=0.55)
+
+# ---- 3. Bright green Ø64 mm MagSafe coil keep-out disc ---------------------
+coil_disc = cyl(32.0, 0.4, segs=64, z0=0.05, at=(0, SHIFT + 56.5, 0))
+  | mat("coil_keepout", color=(0.10, 0.92, 0.25), roughness=0.35)
+
+# ---- 4. Ghost iPhone Duo (84.1 x 117.8 x 11.3, R11.52, 3.2 deg tilt) -------
+_duo_body = union([
+  box(PW - 2 * PR, PL, PT, at=(0, PL / 2, PT / 2)),
+  box(PW, PL - 2 * PR, PT, at=(0, PL / 2, PT / 2)),
+  cyl(PR, PT, segs=48, z0=0, at=(-(PW / 2 - PR), PR, 0)),
+  cyl(PR, PT, segs=48, z0=0, at=( (PW / 2 - PR), PR, 0)),
+  cyl(PR, PT, segs=48, z0=0, at=(-(PW / 2 - PR), PL - PR, 0)),
+  cyl(PR, PT, segs=48, z0=0, at=( (PW / 2 - PR), PL - PR, 0))
+])
+_cam_bump = box(36.0, 36.0, 3.4)
+  | bevel(vertical, 6.0, segs=6)
+  | align(x, center, -18.0)
+  | align(y, center, 95.0)
+  | align(z, max, 0.2)
+# At Y=102.5, 3.2 deg tilt raises phone by 102.5*sin(3.2) = 5.72 mm;
+# bottom rim of R=7.2 lens at Y=95.3 raises by 5.32 mm -> z0=-5.32 rests cleanly on Z=0.
+_lens1 = cyl(7.2, 5.5, segs=48, z0=-5.32, at=(-18.0, 102.5, 0))
+_lens2 = cyl(7.2, 4.6, segs=48, z0=-4.40, at=(-18.0,  86.0, 0))
+
+ghost_duo = union([_duo_body, _cam_bump, _lens1, _lens2])
+  | rot(3.2, 0, 0)
+  | move(0, SHIFT, 0)
+  | mat("ghost_duo", color=(0.24, 0.56, 0.95), alpha=0.40)
+
+# ---- 5. Ghost standard iPhone in passenger bay (78 x 163 x 8.5 mm) ---------
+SW = 78.0
+SL = 163.0
+ST = 8.5
+SR = 10.0
+_std_x = SLOT_W + DIV_W   # 120.0 mm passenger-bay center
+ghost_std = union([
+  box(SW - 2 * SR, SL, ST, at=(_std_x, SL / 2, ST / 2)),
+  box(SW, SL - 2 * SR, ST, at=(_std_x, SL / 2, ST / 2)),
+  cyl(SR, ST, segs=48, z0=0, at=(_std_x - (SW / 2 - SR), SR, 0)),
+  cyl(SR, ST, segs=48, z0=0, at=(_std_x + (SW / 2 - SR), SR, 0)),
+  cyl(SR, ST, segs=48, z0=0, at=(_std_x - (SW / 2 - SR), SL - SR, 0)),
+  cyl(SR, ST, segs=48, z0=0, at=(_std_x + (SW / 2 - SR), SL - SR, 0))
+])
+  | mat("ghost_std", color=(0.82, 0.86, 0.94), alpha=0.38)
+
+# ---- Geometric clearance checks --------------------------------------------
+clearance(spacer, coil_disc)
+clearance(spacer, ghost_std)
+clearance(spacer, pad)
+clearance(spacer, ghost_duo)

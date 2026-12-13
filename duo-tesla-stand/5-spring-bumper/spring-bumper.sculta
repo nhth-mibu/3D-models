@@ -1,0 +1,166 @@
+units("mm")
+
+# ---- Primary Tuning Parameters ---------------------------------------------
+SHIFT  = 20.0   # phone bottom offset from front ledge (mm)
+SLOT_W = 108.0  # nominal Tesla Model Y Juniper charging slot width (mm)
+CLR    = 0.5    # pocket clearance per side around folded iPhone Duo (mm)
+H      = 8.5    # main front spacer height (mm)
+GH     = 4.0    # rear tip height of side corner cups (mm)
+GL     = 22.0   # cup extension past SHIFT (Y = 42.0 < 44.5 coil keep-out)
+LEAN   = 4.0    # phone-facing wall lean angle (deg) for ~3.2 deg camera tilt
+WALL_T = 2.0    # compliant flexure arm leaf thickness (mm)
+ARM_H  = 6.0    # compliant flexure arm height (mm)
+FLEX_O = 2.0    # outward pre-load per side beyond SLOT_W/2 (span = SLOT_W + 4)
+
+# ---- Folded iPhone Duo Dimensions ------------------------------------------
+PW = 84.10
+PL = 117.80
+PT = 11.30
+PR = 11.52
+
+# ---- Derived Dimensions ----------------------------------------------------
+PKW      = PW + 2 * CLR         # 85.10 mm pocket width
+PKR      = PR + CLR             # 12.02 mm pocket corner radius
+CX       = PKW / 2 - PKR        # 30.53 mm pocket corner arc center X
+L        = SHIFT + GL           # 42.00 mm overall depth (clear of 44.5 mm coil keep-out)
+YC       = SHIFT + PKR          # 32.02 mm end of full-height corner radius
+CUP_WALL = 3.2                  # corner cup outer wall thickness
+CUP_R    = PKR + CUP_WALL       # 15.22 mm corner cup outer radius
+FRONT_W  = 72.0                 # waisted front body width (gives flexure travel room)
+USBW     = 14.0                 # USB-C pass-through notch width
+USBZ     = 2.0                  # USB-C notch floor thickness
+LEAD_W   = 1.6                  # 45 deg pocket lead-in bevel width
+HALF_OUT = SLOT_W / 2 + FLEX_O  # 56.00 mm uncompressed outer half-span
+
+# ---- 1. Central Body + Tapered Corner Cups ---------------------------------
+# Side profile (Y, Z) extruded across X, then intersected with XY plan shape
+_prof = [
+  (0, -0.5),
+  (L, -0.5),
+  (L, GH - 0.8),
+  (L - 0.8, GH),
+  (YC, H),
+  (0.8, H),
+  (0, H - 0.8)
+]
+_body_raw = extrude2d(_prof, -(CUP_R + CX + 5), CUP_R + CX + 5)
+  | rot(90, 0, 0)
+  | rot(0, 0, 90)
+
+# Front block with rounded front corners only (rear merges cleanly into cups)
+_fc_r = 2.5
+_front_blk = union([
+  box(FRONT_W - 2 * _fc_r, 26.0, 3 * H, at=(0, 13.0, H)),
+  box(FRONT_W, 26.0 - _fc_r, 3 * H, at=(0, _fc_r + (26.0 - _fc_r) / 2, H)),
+  cyl(_fc_r, 3 * H, segs=64, at=(-(FRONT_W / 2 - _fc_r), _fc_r, H)),
+  cyl(_fc_r, 3 * H, segs=64, at=( (FRONT_W / 2 - _fc_r), _fc_r, H))
+])
+
+_cup_r = union([
+  cyl(CUP_R, 3 * H, segs=64, at=(CX, YC, H)),
+  box(CUP_R + 10, L - YC, 3 * H, at=(CX + (CUP_R - 10) / 2, YC + (L - YC) / 2, H)),
+  cyl(CUP_WALL / 2, 3 * H, segs=64, at=(PKW / 2 + CUP_WALL / 2, L - CUP_WALL / 2, H))
+])
+_cup_tip_trim = box(10, 4, 3 * H, at=(PKW / 2 + CUP_WALL / 2, L + 2, H))
+_cup_r_clean = _cup_r | cut(_cup_tip_trim)
+_cup_l_clean = _cup_r_clean | mirror(x)
+
+_plan = union([_front_blk, _cup_r_clean, _cup_l_clean])
+
+# ---- 2. Pocket + Continuous 45 deg Lead-in Bevel ---------------------------
+_pocket = union([
+  box(PKW - 2 * PKR, 80, 40, at=(0, 40, 0)),
+  box(PKW, 80, 40, at=(0, PKR + 40, 0)),
+  cyl(PKR, 40, segs=64, at=(-CX, PKR, 0)),
+  cyl(PKR, 40, segs=64, at=( CX, PKR, 0))
+]) | rot(LEAN, 0, 0) | move(0, SHIFT, 0)
+
+# Horizontal-Z 45 deg lead-in bevel at exact leaned top-rim Y coordinates
+_y_lean_top = SHIFT - H * tan(LEAN * pi / 180)
+_y_lean_bot = SHIFT - (H - LEAD_W) * tan(LEAN * pi / 180)
+_yc_top     = _y_lean_top + PKR
+
+_lead_front_prof = [
+  (_y_lean_bot, H - LEAD_W),
+  (_y_lean_top - LEAD_W, H),
+  (_y_lean_top - LEAD_W, H + 5),
+  (_yc_top + 10, H + 5),
+  (_yc_top + 10, H - LEAD_W)
+]
+_lead_front = extrude2d(_lead_front_prof, -(CX + 0.05), CX + 0.05)
+  | rot(90, 0, 0)
+  | rot(0, 0, 90)
+
+_lead_corner_r = union([
+  cone(PKR, PKR + LEAD_W, LEAD_W, segs=64, z0=H - LEAD_W),
+  cyl(PKR + LEAD_W, 10, segs=64, z0=H - 0.02)
+]) | move(CX, _yc_top, 0)
+_lead_corner_l = _lead_corner_r | mirror(x)
+
+# Continuous sloped 45 deg lead-in bevel along side guides (_yc_top .. YC .. L)
+def wing_bevel_sec(z_top) = [(PKW / 2 - 4, -(z_top - LEAD_W)), (PKW / 2, -(z_top - LEAD_W)), (PKW / 2 + LEAD_W, -z_top), (PKW / 2 + LEAD_W, -(z_top + 6)), (PKW / 2 - 4, -(z_top + 6))]
+_z_at_l_plus = GH - (H - GH) * 1.8 / (L - 0.8 - YC)
+_side_chamf_r = loft([
+  (_yc_top - 0.05, wing_bevel_sec(H)),
+  (YC,             wing_bevel_sec(H)),
+  (L - 0.8,        wing_bevel_sec(GH)),
+  (L + 1.0,        wing_bevel_sec(_z_at_l_plus))
+], segs=8) | rot(-90, 0, 0)
+_side_chamf_l = _side_chamf_r | mirror(x)
+
+# ---- 3. USB-C Pass-Through Notch -------------------------------------------
+_usb = box(USBW, SHIFT + 8, 25)
+  | bevel(vertical, 2.0, segs=8)
+  | align(y, max, SHIFT + 4)
+  | align(z, min, USBZ)
+
+_center_body = _body_raw
+  | intersect(_plan)
+  | cut(_pocket)
+  | cut([_lead_front, _lead_corner_r, _lead_corner_l, _side_chamf_r, _side_chamf_l])
+  | cut(_usb)
+
+# ---- 4. Compliant S-Flexure Arms + Smooth Rounded Contact Skids ------------
+# Cubic Bezier S-curve centerline anchored into front body (X = 34.2, Y = 5.8)
+# with smooth parabolic root fillet and tapered skid swell to X = HALF_OUT
+SKID_R = 1.5
+_ax0 = FRONT_W / 2 - 1.8
+_ay0 = 5.8
+_ax1 = FRONT_W / 2 + 8.5
+_ay1 = 5.8
+_ax2 = HALF_OUT - SKID_R + 0.2
+_ay2 = 17.5
+_ax3 = HALF_OUT - SKID_R
+_ay3 = 29.0
+
+def bx(t, p0, p1, p2, p3) = pow(1 - t, 3) * p0 + 3 * pow(1 - t, 2) * t * p1 + 3 * (1 - t) * pow(t, 2) * p2 + pow(t, 3) * p3
+def dbx(t, p0, p1, p2, p3) = 3 * pow(1 - t, 2) * (p1 - p0) + 6 * (1 - t) * t * (p2 - p1) + 3 * pow(t, 2) * (p3 - p2)
+
+def arm_x(t) = bx(t, _ax0, _ax1, _ax2, _ax3)
+def arm_y(t) = bx(t, _ay0, _ay1, _ay2, _ay3)
+def arm_dx(t) = dbx(t, _ax0, _ax1, _ax2, _ax3)
+def arm_dy(t) = dbx(t, _ay0, _ay1, _ay2, _ay3)
+def arm_len(t) = sqrt(pow(arm_dx(t), 2) + pow(arm_dy(t), 2))
+
+# Parabolic root fillet (t < 0.22) + nominal WALL_T/2 leaf + smooth tip skid swell (t > 0.72)
+def hw_at(t) = WALL_T / 2 + 1.2 * pow(max(0, 1 - t / 0.22), 2) + (SKID_R - WALL_T / 2) * pow(max(0, (t - 0.72) / 0.28), 2)
+
+# Normal points to (+dy, -dx) -> outward (+X, -Y)
+def out_pt(t) = (arm_x(t) + hw_at(t) * arm_dy(t) / arm_len(t), arm_y(t) - hw_at(t) * arm_dx(t) / arm_len(t))
+def in_pt(t)  = (arm_x(t) - hw_at(t) * arm_dy(t) / arm_len(t), arm_y(t) + hw_at(t) * arm_dx(t) / arm_len(t))
+
+_N_ARM = 40
+_arm_poly = [out_pt(i / _N_ARM) for i in range(_N_ARM + 1)] + [in_pt((_N_ARM - i) / _N_ARM) for i in range(_N_ARM + 1)]
+
+_arm_leaf_r = extrude2d(_arm_poly, -0.6, ARM_H + 0.4)
+_skid_cap_r = cyl(SKID_R, ARM_H + 0.8, segs=64, z0=-0.7, at=(_ax3, _ay3, 0))
+
+_arm_r = union([_arm_leaf_r, _skid_cap_r])
+  | intersect(box(140, 100, ARM_H + 1.0, z0=-1.0, at=(0, 25, 0)))
+_arm_l = _arm_r | mirror(x)
+
+# ---- Final Part ------------------------------------------------------------
+spacer = _center_body
+  | add([_arm_r, _arm_l])
+  | intersect(box(200, 120, 40, z0=0, at=(0, 25, 0)))
+  | mat("petg_teal", color=(0.14, 0.56, 0.68), roughness=0.55)

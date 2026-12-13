@@ -1,0 +1,3 @@
+# Apple's proprietary dimensional drawings: keep local only
+ref-*.png
+*.bak

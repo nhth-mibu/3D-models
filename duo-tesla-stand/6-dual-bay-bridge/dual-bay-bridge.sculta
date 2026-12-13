@@ -1,0 +1,134 @@
+units("mm")
+# ---- Top-level parameters --------------------------------------------------
+SHIFT  = 20.0   # distance from front ledge (Y=0) to Duo bottom edge
+SLOT_W = 108.0  # single charging bay width
+DIV_W  = 12.0   # center divider ridge width
+DIV_H  = 6.5    # center divider ridge clearance height
+TAB_W  = 3.2    # far-side anchor foot thickness
+H      = 9.0    # driver-bay main spacer height
+
+# ---- Tuning & phone parameters ---------------------------------------------
+CLR      = 0.5   # pocket clearance per side around folded Duo
+DIV_CLR  = 0.2   # tunnel clearance per side over center divider
+GH       = 4.0   # side guide height at tips
+GL       = 22.0  # guide extension past Duo bottom (ends at 42.0 < 44.5 coil)
+LEAN     = 4.0   # phone-facing wall lean angle (deg), clears 3.2 deg phone tilt
+USBW     = 14.0  # USB-C port notch width
+USBZ     = 2.0   # USB-C notch floor thickness
+EDGE_GAP = 0.5   # clearance to outer (-X) driver-bay wall
+ROOF_T   = 2.5   # minimum bridge roof thickness above inner ceiling
+CREST_IN = 2.0   # flat inner bridge ceiling width (<= 3 mm, 45 deg sides)
+
+# ---- Folded iPhone Duo -----------------------------------------------------
+PW = 84.10
+PR = 11.52
+
+# ---- Derived geometry ------------------------------------------------------
+PKW = PW + 2 * CLR          # 85.10 mm pocket width
+PKR = PR + CLR              # 12.02 mm pocket corner radius
+L   = SHIFT + GL            # 42.00 mm overall depth (Y = 0..42)
+YC  = SHIFT + PKR           # 32.02 mm end of full-height corner cup
+
+# X-coordinates across driver bay -> center divider -> far-side anchor foot
+X_BAY_L = -(SLOT_W / 2 - EDGE_GAP)          # -53.5 mm (outer driver-bay edge)
+X_DIV_L = SLOT_W / 2 - DIV_CLR              #  53.8 mm (tunnel left wall)
+X_DIV_R = SLOT_W / 2 + DIV_W + DIV_CLR      #  66.2 mm (tunnel right wall)
+X_DIV_M = SLOT_W / 2 + DIV_W / 2            #  60.0 mm (divider centerline)
+X_FOOT  = X_DIV_R + TAB_W                   #  69.4 mm (anchor foot outer face)
+
+# Inner 45-deg pitched gable roof + outer bridge crest
+IN_HALF = (X_DIV_R - X_DIV_L - CREST_IN) / 2   # 5.2 mm slope run
+Z_IN    = DIV_H + IN_HALF                      # 11.7 mm inner ceiling
+BRIDGE_H = max(H, Z_IN + ROOF_T)               # 14.2 mm outer bridge crest
+RISE    = BRIDGE_H - H                         # 5.2 mm rise from H at 45 deg
+X_RISE_L = X_DIV_L - 1.8                       # 52.0 mm where bridge starts rising
+X_CREST_L = X_RISE_L + RISE                    # 57.2 mm outer flat crest start
+X_CREST_R = X_DIV_M + (X_DIV_M - X_CREST_L)    # 62.8 mm outer flat crest end
+Z_FOOT_TOP = BRIDGE_H - (X_FOOT - X_CREST_R)   # 7.6 mm top of far-side vertical foot
+
+# ---- 1. Driver-bay spacer body (side Y-Z profile extruded across X) --------
+_side_prof = [
+  (0, 0),
+  (L, 0),
+  (L, GH - 1.0),
+  (L - 1.0, GH),
+  (YC + (H - GH), GH),
+  (YC, H),
+  (0, H)
+]
+# Stop at X_DIV_L so nothing intrudes into the center divider ridge;
+# bridge overlaps inside bay body down to X_RISE_L - 1.0 (51.0 mm).
+_bay_raw = extrude2d(_side_prof, X_BAY_L, X_DIV_L)
+  | rot(90, 0, 0)
+  | rot(0, 0, 90)
+
+# Sculpted plan footprint: chamfered outer front corner & tapered guide tips
+_guide_x_tip = PW / 2 + CLR + 7.5   # 50.05 mm at Y=L (~7.5 mm thick guide tip)
+_plan_poly = [
+  (X_BAY_L + 4.0, 0),
+  (X_DIV_L, 0),
+  (X_DIV_L, SHIFT + 4.0),
+  (_guide_x_tip, L - 2.5),
+  (_guide_x_tip - 2.5, L),
+  (PKW / 2 - 1.0, L),
+  (PKW / 2 - 1.0, SHIFT),
+  (-(PKW / 2 - 1.0), SHIFT),
+  (-(PKW / 2 - 1.0), L),
+  (-(_guide_x_tip - 2.5), L),
+  (-_guide_x_tip, L - 2.5),
+  (X_BAY_L, SHIFT + 4.0),
+  (X_BAY_L, 4.0)
+]
+_plan = extrude2d(_plan_poly, -2.0, BRIDGE_H + 5.0)
+_bay_body = _bay_raw | intersect(_plan)
+
+# ---- 2. Saddle bridge over center divider (X-Z profile extruded Y=0..SHIFT)
+_bridge_xz = [
+  (X_RISE_L - 1.0, 0),
+  (X_DIV_L, 0),
+  (X_DIV_L, DIV_H),
+  (X_DIV_M - CREST_IN / 2, Z_IN),
+  (X_DIV_M + CREST_IN / 2, Z_IN),
+  (X_DIV_R, DIV_H),
+  (X_DIV_R, 0),
+  (X_FOOT, 0),
+  (X_FOOT, Z_FOOT_TOP),
+  (X_CREST_R, BRIDGE_H),
+  (X_CREST_L, BRIDGE_H),
+  (X_RISE_L, H),
+  (X_RISE_L - 1.0, H)
+]
+_bridge_raw = extrude2d(_bridge_xz, -SHIFT, 0) | rot(90, 0, 0)
+
+# Subtle chamfer on the far-side anchor foot corners in XY (Y=0..SHIFT)
+_bridge_plan = [
+  (X_RISE_L - 2.0, -1.0),
+  (X_FOOT - 1.0, 0.0),
+  (X_FOOT, 1.0),
+  (X_FOOT, SHIFT - 1.0),
+  (X_FOOT - 1.0, SHIFT),
+  (X_RISE_L - 2.0, SHIFT)
+]
+_bridge = _bridge_raw | intersect(extrude2d(_bridge_plan, -2.0, BRIDGE_H + 5.0))
+
+# ---- 3. Contoured phone pocket (4 deg lean) & USB-C notch ------------------
+_pocket = union([
+    box(PKW - 2 * PKR, 80, 40, at=(0, 40, 0)),
+    box(PKW, 80, 40, at=(0, PKR + 40, 0)),
+    cyl(PKR, 40, segs=64, at=(-(PKW / 2 - PKR), PKR, 0)),
+    cyl(PKR, 40, segs=64, at=( (PKW / 2 - PKR), PKR, 0))
+  ])
+  | rot(LEAN, 0, 0)
+  | move(0, SHIFT, 0)
+
+_usb = box(USBW, SHIFT + 8, 24)
+  | bevel(vertical, 2.0, segs=8)
+  | align(y, max, SHIFT + 4.0)
+  | align(z, min, USBZ)
+
+# ---- Final assembled spacer ------------------------------------------------
+spacer = _bay_body
+  | add(_bridge)
+  | cut(_pocket)
+  | cut(_usb)
+  | mat("petg_slate", color=(0.42, 0.40, 0.64), roughness=0.55)

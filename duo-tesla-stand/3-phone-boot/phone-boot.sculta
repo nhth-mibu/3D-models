@@ -1,0 +1,57 @@
+# Phone boot (length extender) for folded iPhone Duo on Tesla Model Y Juniper pad
+# Print orientation: bottom end (the face that rests against the car ledge) down, Z up.
+# Coordinates: X = phone width, Y = thickness (Y=0 is the phone's back plane), Z = phone length.
+units("mm")
+
+# ---- parameters ----
+SHIFT = 20        # length added below the phone's bottom end
+clearance = 0.3   # per side around the phone
+DEPTH = 18        # how far the boot reaches up the phone (back coverage; keep < 20)
+BACK = 1.2        # back wall thickness (under the phone's back)
+SIDE = 2.4        # side wall thickness
+FRONT = 1.8       # front wall thickness
+LIP = 3           # how far the front lip reaches over the outer screen
+RIB = 0.35        # friction rib protrusion into the pocket
+SLOT_W = 14       # USB-C cable slot width
+
+# ---- phone (folded Duo) ----
+PW = 84.1
+PL = 117.8
+PT = 11.3
+PR = 11.52
+
+WP = PW + 2 * clearance
+TP = PT + 2 * clearance
+RP = PR + clearance
+WO = WP + 2 * SIDE
+H = SHIFT + DEPTH
+YF = TP + FRONT   # outer front face
+
+def rrect(w, l, t, r) = box(w, l, t) | bevel(vertical, r, segs=8) | rot(90, 0, 0)
+
+_outer = box(WO, BACK + YF, H) | bevel(vertical, 2, segs=4)
+  | align(x, center, 0) | align(y, min, -BACK) | align(z, min, 0)
+_pocket = rrect(WP, 80, TP, RP) | align(x, center, 0) | align(y, min, 0) | align(z, min, SHIFT)
+# front window: pocket outline inset by LIP, through the front wall
+_window = rrect(WP - 2 * LIP, 80, FRONT + 2, RP - LIP) | align(x, center, 0) | align(y, min, TP - 0.5) | align(z, min, SHIFT + LIP)
+# cable slot: open to the front and the bottom end, up into the pocket and through the lip
+_slot = box(SLOT_W, YF, H) | bevel(vertical, 2, segs=4) | align(x, center, 0) | align(y, min, PT / 2 - 3.5 + clearance) | align(z, min, -1)
+# 45 deg chamfers on the bottom corners (printable, follow the phone's rounded corners)
+_ch = box(11.3, 40, 11.3) | rot(0, 45, 0)
+# entry chamfer on the pocket mouth (sides)
+_mouth = box(3, 40, 3) | rot(0, 45, 0)
+
+# friction ribs on the side walls (straight part of the pocket), rounded lead-in at the top
+_rz0 = SHIFT + RP + 1
+_rh = H - 2 - _rz0
+_rib = cyl(0.8, _rh, segs=16) | add(sphere(0.8, segs=16), at=(0, 0, _rh / 2)) | align(z, min, _rz0)
+
+boot = _outer
+  | cut(_ch, at=[(-WO / 2, 5, 0), (WO / 2, 5, 0)])
+  | cut(_mouth, at=[(-WP / 2, 5, H), (WP / 2, 5, H)])
+  | cut(_pocket)
+  | cut(_window)
+  | cut(_slot)
+  | add(_rib, at=[(-WP / 2 - 0.8 + RIB, 3.2, 0), (-WP / 2 - 0.8 + RIB, 8.7, 0), (WP / 2 + 0.8 - RIB, 3.2, 0), (WP / 2 + 0.8 - RIB, 8.7, 0)])
+  | add(sphere(1.0, segs=16), at=[(-24, TP + 1.0 - 0.45, SHIFT + 1.6), (24, TP + 1.0 - 0.45, SHIFT + 1.6)])
+  | mat("petg", color=(0.95, 0.55, 0.15), roughness=0.5)

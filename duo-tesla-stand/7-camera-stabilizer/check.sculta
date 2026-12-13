@@ -1,0 +1,185 @@
+units("mm")
+
+# ---- Parameters (matching camera-stabilizer.sculta) ------------------------
+SHIFT  = 20.0
+SLOT_W = 108.0
+H_BOT  = 8.0
+H_RAIL = 3.6
+H_TOP  = 6.5
+CLR    = 0.5
+
+# ---- Phone (Folded iPhone Duo) ---------------------------------------------
+PW = 84.10
+PL = 117.80
+PT = 11.30
+PR = 11.52
+TILT = 3.2      # camera-bump tilt (deg)
+
+# ---- Derived ---------------------------------------------------------------
+PKW = PW + 2 * CLR
+PKR = PR + CLR
+OUT_W = SLOT_W - 2.0
+HALF_W = OUT_W / 2
+Y_TOP_IN = SHIFT + PL + CLR
+L_TOTAL = SHIFT + PL + 6.0
+YC = SHIFT + PKR
+RAMP_BOT = H_BOT - H_RAIL
+LEAN = 4.0
+USBW = 14.0
+USBZ = 2.0
+R_FRONT = 3.5
+R_REAR = 15.0
+
+# ---- Spacer ----------------------------------------------------------------
+_plan = union([
+    box(OUT_W, L_TOTAL - R_FRONT - R_REAR + 2.0, 20.0,
+        at=(0, R_FRONT + (L_TOTAL - R_FRONT - R_REAR) / 2, 10.0)),
+    box(OUT_W - 2 * R_FRONT, R_FRONT + 2.0, 20.0, at=(0, (R_FRONT + 2.0) / 2, 10.0)),
+    box(OUT_W - 2 * R_REAR, R_REAR + 2.0, 20.0, at=(0, L_TOTAL - (R_REAR + 2.0) / 2, 10.0)),
+    cyl(R_FRONT, 20.0, segs=64, at=(-(HALF_W - R_FRONT), R_FRONT, 10.0)),
+    cyl(R_FRONT, 20.0, segs=64, at=( (HALF_W - R_FRONT), R_FRONT, 10.0)),
+    cyl(R_REAR,  20.0, segs=64, at=(-(HALF_W - R_REAR), L_TOTAL - R_REAR, 10.0)),
+    cyl(R_REAR,  20.0, segs=64, at=( (HALF_W - R_REAR), L_TOTAL - R_REAR, 10.0)),
+])
+
+_prof_base = [
+    (0, 0),
+    (L_TOTAL + 1.0, 0),
+    (L_TOTAL + 1.0, H_RAIL),
+    (YC + RAMP_BOT, H_RAIL),
+    (YC, H_BOT),
+    (0, H_BOT),
+]
+_base = extrude2d(_prof_base, -(HALF_W + 2.0), HALF_W + 2.0)
+  | rot(90, 0, 0)
+  | rot(0, 0, 90)
+
+_prof_ul = [
+    (110.0, H_RAIL - 0.5),
+    (L_TOTAL + 1.0, H_RAIL - 0.5),
+    (L_TOTAL + 1.0, H_TOP),
+    (116.0, H_TOP),
+]
+_ul_add = extrude2d(_prof_ul, -(HALF_W + 2.0), 0.0)
+  | rot(90, 0, 0)
+  | rot(0, 0, 90)
+
+_body = _base | add(_ul_add) | intersect(_plan)
+
+def rounded_rect_cutter(w, l, r, h) = union([
+    box(w - 2 * r, l, h, at=(0, l / 2, h / 2 - 2.0)),
+    box(w, l - 2 * r, h, at=(0, r + (l - 2 * r) / 2, h / 2 - 2.0)),
+    cyl(r, h, segs=64, at=(-(w / 2 - r), r, h / 2 - 2.0)),
+    cyl(r, h, segs=64, at=( (w / 2 - r), r, h / 2 - 2.0)),
+    cyl(r, h, segs=64, at=(-(w / 2 - r), l - r, h / 2 - 2.0)),
+    cyl(r, h, segs=64, at=( (w / 2 - r), l - r, h / 2 - 2.0)),
+])
+
+_pocket_bot = rounded_rect_cutter(PKW, 50.0, PKR, 24.0)
+  | rot(LEAN, 0, 0)
+  | move(0, SHIFT, 0)
+
+_pocket_top = rounded_rect_cutter(PKW, Y_TOP_IN - (SHIFT + 18.0), PKR, 24.0)
+  | move(0, SHIFT + 18.0, 0)
+
+_d_cham = box(6.0, 6.0, 24.0) | rot(0, 0, 45)
+_vol_gap = union([
+    box(24.0, 12.0, 24.0, at=(10.0, Y_TOP_IN + 3.0, 8.0)),
+    _d_cham | move(-0.5, Y_TOP_IN - 1.543, 8.0),
+    _d_cham | move(-0.5, L_TOTAL  + 1.543, 8.0),
+    _d_cham | move(20.5, Y_TOP_IN - 1.543, 8.0),
+    _d_cham | move(20.5, L_TOTAL  + 1.543, 8.0),
+])
+_usb = box(USBW, SHIFT + 6.0, 16.0, at=(0, SHIFT / 2, USBZ + 8.0))
+
+def slot_cutter(w, l, r, h) = union([
+    box(w - 2 * r, l, h),
+    box(w, l - 2 * r, h),
+    cyl(r, h, segs=64, at=(-(w / 2 - r), -(l / 2 - r), 0)),
+    cyl(r, h, segs=64, at=( (w / 2 - r), -(l / 2 - r), 0)),
+    cyl(r, h, segs=64, at=(-(w / 2 - r),  (l / 2 - r), 0)),
+    cyl(r, h, segs=64, at=( (w / 2 - r),  (l / 2 - r), 0)),
+])
+
+_vent_in  = slot_cutter(14.0, 13.0, 3.0, 16.0)
+_vent_out = slot_cutter(15.0, 13.5, 3.5, 16.0)
+_front_vents = union([
+    _vent_in  | move(-17.0, 9.5, 5.0),
+    _vent_in  | move( 17.0, 9.5, 5.0),
+    _vent_out | move(-35.0, 9.75, 5.0),
+    _vent_out | move( 35.0, 9.75, 5.0),
+])
+
+_scallop_y = [SHIFT + 32.0 + i * 12.0 for i in range(5)]
+_scallop_cyl = cyl(5.5, 16.0, segs=64, axis=x)
+_side_vents_L = [_scallop_cyl | move(-48.0, yv, 1.8 + 5.5) for yv in _scallop_y]
+_side_vents_R = [_scallop_cyl | move( 48.0, yv, 1.8 + 5.5) for yv in _scallop_y]
+
+spacer = _body
+  | cut(_pocket_bot)
+  | cut(_pocket_top)
+  | cut(_vol_gap)
+  | cut(_usb)
+  | cut(_front_vents)
+  | cut(_side_vents_L)
+  | cut(_side_vents_R)
+  | mat("petg_sage", color=(0.24, 0.54, 0.42), roughness=0.55)
+
+# ---- Tesla Pad & Front Ledge -----------------------------------------------
+pad = box(128.0, 178.0, 4.0, at=(0, 74.0, -2.0))
+  | mat("pad", color=(0.14, 0.15, 0.17), roughness=0.85)
+
+ledge = box(128.0, 10.0, 9.5, at=(0, -5.0, 0.75))
+  | mat("ledge", color=(0.22, 0.23, 0.26), roughness=0.75)
+
+# ---- MagSafe Ø64 mm Coil Keep-Out Disc -------------------------------------
+coil_disc = cyl(32.0, 0.25, segs=64, at=(0, SHIFT + 56.5, 0.15))
+  | mat("coil_keepout", color=(0.10, 0.92, 0.24), roughness=0.35, alpha=0.85)
+
+# ---- Translucent Ghost iPhone Duo + Camera Island + Lenses + Buttons -------
+def phone_slab(w, l, r, h, z0=0) = union([
+    box(w - 2 * r, l, h, at=(0, l / 2, z0 + h / 2)),
+    box(w, l - 2 * r, h, at=(0, r + (l - 2 * r) / 2, z0 + h / 2)),
+    cyl(r, h, segs=64, at=(-(w / 2 - r), r, z0 + h / 2)),
+    cyl(r, h, segs=64, at=( (w / 2 - r), r, z0 + h / 2)),
+    cyl(r, h, segs=64, at=(-(w / 2 - r), l - r, z0 + h / 2)),
+    cyl(r, h, segs=64, at=( (w / 2 - r), l - r, z0 + h / 2)),
+])
+
+_phone_plan = phone_slab(PW, PL, PR, 20.0, z0=-10.0)
+
+duo = phone_slab(PW, PL, PR, PT, z0=0.0)
+  | rot(TILT, 0, 0)
+  | move(0, SHIFT, 0)
+  | mat("ghost_duo", color=(0.28, 0.58, 0.96), roughness=0.25, alpha=0.32)
+
+# Camera plateau (y_phone = 83.1 .. 117.8, x = -27.4 .. +42.05, 3.64 mm) + twin lenses (5.72 mm)
+_plateau = box(42.05 - (-27.4), PL - 83.1, 3.80, at=((-27.4 + 42.05) / 2, (83.1 + PL) / 2, -1.82))
+  | intersect(_phone_plan)
+_lens1 = cyl(5.5, 2.5, segs=64, at=(15.0, 108.0, -4.47))
+_lens2 = cyl(5.5, 2.5, segs=64, at=(29.0, 108.0, -4.47))
+
+duo_cam = _plateau
+  | add(_lens1)
+  | add(_lens2)
+  | rot(TILT, 0, 0)
+  | move(0, SHIFT, 0)
+  | mat("ghost_cam", color=(0.16, 0.34, 0.68), roughness=0.3, alpha=0.55)
+
+# Button clearance markers:
+# Top volume buttons: y_phone = 117.8, X = +2.3 .. +15.7
+# Right-side button & Camera Control: X = +42.05, y_phone = 33 .. 75
+_vol_b1 = box(5.5, 1.0, 2.4, at=(5.05, PL + 0.3, 5.6))
+_vol_b2 = box(5.5, 1.0, 2.4, at=(12.95, PL + 0.3, 5.6))
+_side_pwr = box(1.0, 14.0, 2.4, at=(PW / 2 + 0.3, 68.0, 5.6))
+_side_cam = box(1.0, 14.0, 2.4, at=(PW / 2 + 0.3, 40.0, 5.6))
+
+btn_markers = union([_vol_b1, _vol_b2, _side_pwr, _side_cam])
+  | rot(TILT, 0, 0)
+  | move(0, SHIFT, 0)
+  | mat("btn_marker", color=(0.95, 0.45, 0.12), roughness=0.35, alpha=0.90)
+
+clearance(spacer, coil_disc)
+clearance(spacer, duo)
+clearance(spacer, duo_cam)
+clearance(spacer, btn_markers)

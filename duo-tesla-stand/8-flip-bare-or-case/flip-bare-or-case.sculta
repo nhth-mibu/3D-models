@@ -1,0 +1,107 @@
+units("mm")
+
+# ---- Parameters (editable) -------------------------------------------------
+SHIFT      = 20.0          # bare Mode A bottom offset from ledge (SHIFT_BARE)
+CASE_T     = 2.5           # case wall thickness (bottom & sides)
+SLOT_W     = 108.0         # Tesla Model Y Juniper charging slot width
+CLR        = 0.5           # clearance per side around phone/case
+
+# ---- Phone & Spacer Tuning -------------------------------------------------
+PW         = 84.1          # folded iPhone Duo width
+PR         = 11.52         # folded iPhone Duo corner radius
+H          = 8.5           # full spacer height at spine & corner cups
+GH         = 4.0           # tapered wing height at outer tips
+SPINE_T    = 4.0           # central spine thickness at Z=0
+LEAN       = 4.0           # phone-facing wall lean angle (deg)
+USBW       = 14.0          # central USB-C pass-through notch width
+USBZ       = 2.0           # USB-C notch floor thickness
+
+# ---- Derived Geometry (do not alter formulas) ------------------------------
+SHIFT_BARE = SHIFT
+SHIFT_CASE = SHIFT_BARE - CASE_T
+WIDTH      = SLOT_W - 2.0
+
+PKW_BARE   = PW + 2.0 * CLR
+PKR_BARE   = PR + CLR
+PKW_CASE   = PW + 2.0 * CASE_T + 2.0 * CLR
+PKR_CASE   = PR + CASE_T + CLR
+
+y_A_stop   = SHIFT_BARE                    # 20.0 mm (Mode A stop, facing +Y)
+y_B_stop   = SHIFT_BARE - SPINE_T          # 16.0 mm (Mode B stop, facing -Y)
+WING_A     = SHIFT_CASE - SPINE_T          # 13.5 mm (Mode A wings: y=20.0..33.5)
+WING_B     = y_B_stop                      # 16.0 mm (Mode B wings: y=0.0..16.0)
+L_TOT      = y_A_stop + WING_A             # 33.5 mm overall depth
+
+# ---- Side Profile (Y-Z) Extruded Across X ----------------------------------
+# Flat plateaus at Z=H around both stops for crisp corner hold + mode labels,
+# tapering at <=41 deg down to GH at outer tips (y=0 and y=L_TOT).
+_prof = [
+  (0.0, 0.0),
+  (L_TOT, 0.0),
+  (L_TOT, GH - 0.6),
+  (L_TOT - 0.6, GH),
+  (L_TOT - 0.8, GH),
+  (27.5, H),
+  (7.5, H),
+  (1.5, GH),
+  (0.6, GH),
+  (0.0, GH - 0.6)
+]
+_body = extrude2d(_prof, -WIDTH / 2.0, WIDTH / 2.0) | rot(90, 0, 0) | rot(0, 0, 90)
+
+# Outer plan-view corner rounding
+_plan = box(WIDTH, L_TOT, 3.0 * H) | bevel(vertical, 3.5, segs=8) | align(y, min, 0.0)
+
+# ---- Mode A Pocket (Bare: y >= y_A_stop, leans back +LEAN) -----------------
+_pA_flat_x = PKW_BARE - 2.0 * PKR_BARE
+_pA_cx     = PKW_BARE / 2.0 - PKR_BARE
+_pocket_A = union([
+  box(_pA_flat_x, 50.0, 32.0, at=(0.0, 25.0, 14.0)),
+  box(PKW_BARE, 50.0, 32.0, at=(0.0, PKR_BARE + 25.0, 14.0)),
+  cyl(PKR_BARE, 32.0, segs=64, at=(-_pA_cx, PKR_BARE, 14.0)),
+  cyl(PKR_BARE, 32.0, segs=64, at=( _pA_cx, PKR_BARE, 14.0))
+]) | rot(LEAN, 0, 0) | move(0.0, y_A_stop, 0.0)
+
+# ---- Mode B Pocket (Cased: y <= y_B_stop, leans back -LEAN) ----------------
+_pB_flat_x = PKW_CASE - 2.0 * PKR_CASE
+_pB_cx     = PKW_CASE / 2.0 - PKR_CASE
+_pocket_B = union([
+  box(_pB_flat_x, 50.0, 32.0, at=(0.0, -25.0, 14.0)),
+  box(PKW_CASE, 50.0, 32.0, at=(0.0, -PKR_CASE - 25.0, 14.0)),
+  cyl(PKR_CASE, 32.0, segs=64, at=(-_pB_cx, -PKR_CASE, 14.0)),
+  cyl(PKR_CASE, 32.0, segs=64, at=( _pB_cx, -PKR_CASE, 14.0))
+]) | rot(-LEAN, 0, 0) | move(0.0, y_B_stop, 0.0)
+
+# ---- Central USB-C Pass-Through Notch (works in both modes) ----------------
+_usb = box(USBW, SPINE_T + 8.0, 24.0)
+  | align(y, center, (y_A_stop + y_B_stop) / 2.0)
+  | align(z, min, USBZ)
+
+# ---- Mode Labels on Top Face (recessed 0.6 mm, cutter extends +0.8 mm above H)
+_lbl_A_raw = text3d("20", height=3.8, depth=1.4)
+  | align(x, center, 0.0)
+  | align(y, center, 0.0)
+  | align(z, min, H - 0.6)
+_lbl_A = [
+  _lbl_A_raw | move(-46.8, 22.8, 0.0),
+  _lbl_A_raw | move( 46.8, 22.8, 0.0)
+]
+
+_lbl_B_raw = text3d("17.5", height=2.8, depth=1.4)
+  | rot(0, 0, 180)
+  | align(x, center, 0.0)
+  | align(y, center, 0.0)
+  | align(z, min, H - 0.6)
+_lbl_B = [
+  _lbl_B_raw | move(-47.0, 13.8, 0.0),
+  _lbl_B_raw | move( 47.0, 13.8, 0.0)
+]
+
+spacer = _body
+  | intersect(_plan)
+  | cut(_pocket_A)
+  | cut(_pocket_B)
+  | cut(_usb)
+  | cut(_lbl_A)
+  | cut(_lbl_B)
+  | mat("petg_terra", color=(0.76, 0.32, 0.24), roughness=0.55)

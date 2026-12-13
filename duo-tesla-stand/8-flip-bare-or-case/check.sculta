@@ -1,0 +1,137 @@
+units("mm")
+
+# ---- Parameters (matching flip-bare-or-case.sculta) -----------------------
+SHIFT      = 20.0
+CASE_T     = 2.5
+SLOT_W     = 108.0
+CLR        = 0.5
+
+PW         = 84.1
+PL         = 117.8
+PT         = 11.3
+PR         = 11.52
+
+H          = 8.5
+GH         = 4.0
+SPINE_T    = 4.0
+LEAN       = 4.0
+USBW       = 14.0
+USBZ       = 2.0
+
+SHIFT_BARE = SHIFT
+SHIFT_CASE = SHIFT_BARE - CASE_T
+WIDTH      = SLOT_W - 2.0
+PKW_BARE   = PW + 2.0 * CLR
+PKR_BARE   = PR + CLR
+PKW_CASE   = PW + 2.0 * CASE_T + 2.0 * CLR
+PKR_CASE   = PR + CASE_T + CLR
+y_A_stop   = SHIFT_BARE
+y_B_stop   = SHIFT_BARE - SPINE_T
+WING_A     = SHIFT_CASE - SPINE_T
+L_TOT      = y_A_stop + WING_A
+
+# ---- Spacer Geometry -------------------------------------------------------
+_prof = [
+  (0.0, 0.0), (L_TOT, 0.0), (L_TOT, GH - 0.6), (L_TOT - 0.6, GH),
+  (L_TOT - 0.8, GH), (27.5, H), (7.5, H), (1.5, GH), (0.6, GH), (0.0, GH - 0.6)
+]
+_body = extrude2d(_prof, -WIDTH / 2.0, WIDTH / 2.0) | rot(90, 0, 0) | rot(0, 0, 90)
+_plan = box(WIDTH, L_TOT, 3.0 * H) | bevel(vertical, 3.5, segs=8) | align(y, min, 0.0)
+
+_pA_flat_x = PKW_BARE - 2.0 * PKR_BARE
+_pA_cx     = PKW_BARE / 2.0 - PKR_BARE
+_pocket_A = union([
+  box(_pA_flat_x, 50.0, 32.0, at=(0.0, 25.0, 14.0)),
+  box(PKW_BARE, 50.0, 32.0, at=(0.0, PKR_BARE + 25.0, 14.0)),
+  cyl(PKR_BARE, 32.0, segs=64, at=(-_pA_cx, PKR_BARE, 14.0)),
+  cyl(PKR_BARE, 32.0, segs=64, at=( _pA_cx, PKR_BARE, 14.0))
+]) | rot(LEAN, 0, 0) | move(0.0, y_A_stop, 0.0)
+
+_pB_flat_x = PKW_CASE - 2.0 * PKR_CASE
+_pB_cx     = PKW_CASE / 2.0 - PKR_CASE
+_pocket_B = union([
+  box(_pB_flat_x, 50.0, 32.0, at=(0.0, -25.0, 14.0)),
+  box(PKW_CASE, 50.0, 32.0, at=(0.0, -PKR_CASE - 25.0, 14.0)),
+  cyl(PKR_CASE, 32.0, segs=64, at=(-_pB_cx, -PKR_CASE, 14.0)),
+  cyl(PKR_CASE, 32.0, segs=64, at=( _pB_cx, -PKR_CASE, 14.0))
+]) | rot(-LEAN, 0, 0) | move(0.0, y_B_stop, 0.0)
+
+_usb = box(USBW, SPINE_T + 8.0, 24.0)
+  | align(y, center, (y_A_stop + y_B_stop) / 2.0)
+  | align(z, min, USBZ)
+
+_lbl_A_raw = text3d("20", height=3.8, depth=1.4)
+  | align(x, center, 0.0) | align(y, center, 0.0) | align(z, min, H - 0.6)
+_lbl_A = [_lbl_A_raw | move(-46.8, 22.8, 0.0), _lbl_A_raw | move(46.8, 22.8, 0.0)]
+
+_lbl_B_raw = text3d("17.5", height=2.8, depth=1.4)
+  | rot(0, 0, 180) | align(x, center, 0.0) | align(y, center, 0.0) | align(z, min, H - 0.6)
+_lbl_B = [_lbl_B_raw | move(-47.0, 13.8, 0.0), _lbl_B_raw | move(47.0, 13.8, 0.0)]
+
+_spacer_geom = _body | intersect(_plan) | cut(_pocket_A) | cut(_pocket_B) | cut(_usb) | cut(_lbl_A) | cut(_lbl_B)
+
+# ---- Two Charging Bays Side-by-Side (X_A = -70, X_B = +70) -----------------
+X_A = -70.0
+X_B =  70.0
+
+pad = box(280.0, 175.0, 5.0, at=(0.0, 77.5, -2.5))
+  | mat("pad_dark", color=(0.14, 0.15, 0.17), roughness=0.85)
+
+ledge = box(280.0, 10.0, 8.0, at=(0.0, -5.0, 4.0))
+  | mat("ledge_dark", color=(0.20, 0.21, 0.24), roughness=0.75)
+
+# Slot side guides showing 108.0 mm slot width for each bay
+slot_walls = union([
+  box(6.0, 155.0, 6.0, at=(X_A - SLOT_W / 2.0 - 3.0, 77.5, 3.0)),
+  box(32.0, 155.0, 6.0, at=(0.0, 77.5, 3.0)),
+  box(6.0, 155.0, 6.0, at=(X_B + SLOT_W / 2.0 + 3.0, 77.5, 3.0))
+]) | mat("slot_walls", color=(0.22, 0.23, 0.26), roughness=0.75)
+
+# ---- Left Bay: Mode A (Bare iPhone Duo) ------------------------------------
+spacer_A = _spacer_geom
+  | move(X_A, 0.0, 0.0)
+  | mat("petg_terra", color=(0.76, 0.32, 0.24), roughness=0.55)
+
+coil_A = cyl(32.0, 0.4, segs=64, at=(X_A, SHIFT_BARE + 56.5, 0.2))
+  | mat("coil_keepout", color=(0.10, 0.85, 0.25), roughness=0.4)
+
+def rounded_slab(w, l, t, r) = union([
+  box(w - 2.0 * r, l, t, at=(0.0, l / 2.0, t / 2.0)),
+  box(w, l - 2.0 * r, t, at=(0.0, l / 2.0, t / 2.0)),
+  cyl(r, t, segs=48, at=(-(w / 2.0 - r), r, t / 2.0)),
+  cyl(r, t, segs=48, at=( (w / 2.0 - r), r, t / 2.0)),
+  cyl(r, t, segs=48, at=(-(w / 2.0 - r), l - r, t / 2.0)),
+  cyl(r, t, segs=48, at=( (w / 2.0 - r), l - r, t / 2.0))
+])
+
+def duo_bump(cy) = union([
+  box(34.0, 34.0, 3.0, at=(-16.0, cy - 6.0, -1.4)) | bevel(vertical, 6.0, segs=6),
+  cyl(7.5, 5.72, segs=32, at=(-25.0, cy, -2.86)),
+  cyl(7.5, 5.72, segs=32, at=( -8.0, cy, -2.86))
+])
+
+phone_A = rounded_slab(PW, PL, PT, PR)
+  | add(duo_bump(110.0))
+  | rot(3.2, 0, 0)
+  | move(X_A, SHIFT_BARE, 0.0)
+  | mat("ghost_bare", color=(0.30, 0.60, 0.95, 0.35), roughness=0.25)
+
+# ---- Right Bay: Mode B (Flipped 180 deg, Cased iPhone Duo) -----------------
+spacer_B = _spacer_geom
+  | rot(0, 0, 180)
+  | move(X_B, L_TOT, 0.0)
+  | mat("petg_terra", color=(0.76, 0.32, 0.24), roughness=0.55)
+
+coil_B = cyl(32.0, 0.4, segs=64, at=(X_B, SHIFT_BARE + 56.5, 0.2))
+  | mat("coil_keepout", color=(0.10, 0.85, 0.25), roughness=0.4)
+
+PW_C = 89.1
+PL_C = 122.8
+PT_C = 15.0
+PR_C = PR + CASE_T
+
+phone_B = rounded_slab(PW_C, PL_C, PT_C, PR_C)
+  | add(duo_bump(112.5))
+  | rot(3.2, 0, 0)
+  | move(X_B, SHIFT_CASE, 0.0)
+  | mat("ghost_case", color=(0.45, 0.72, 0.98, 0.35), roughness=0.25)

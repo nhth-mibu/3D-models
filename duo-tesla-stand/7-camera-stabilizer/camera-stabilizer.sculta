@@ -1,0 +1,140 @@
+units("mm")
+
+# ---- Parameters ------------------------------------------------------------
+SHIFT  = 20.0   # phone bottom edge distance from front retaining ledge (Y = 0)
+SLOT_W = 108.0  # Tesla Model Y Juniper charging slot width
+H_BOT  = 8.0    # bottom riser bar height
+H_RAIL = 3.6    # side guide rail height (strictly <= 4.0 mm for hinge/side-button clearance)
+H_TOP  = 6.5    # upper-left corner brace height
+CLR    = 0.5    # per-side pocket clearance around folded iPhone Duo
+
+# ---- Phone (Folded iPhone Duo) ---------------------------------------------
+PW = 84.10
+PL = 117.80
+PT = 11.30
+PR = 11.52
+
+# ---- Derived ---------------------------------------------------------------
+PKW = PW + 2 * CLR              # 85.10 mm pocket width
+PKR = PR + CLR                  # 12.02 mm pocket corner radius
+OUT_W = SLOT_W - 2.0            # 106.0 mm outer width (1.0 mm slot margin per side)
+HALF_W = OUT_W / 2              # 53.0 mm
+Y_TOP_IN = SHIFT + PL + CLR     # 138.30 mm pocket top wall
+L_TOTAL = SHIFT + PL + 6.0      # 143.80 mm overall length (5.5 mm rear wall)
+YC = SHIFT + PKR                # 32.02 mm end of full-height bottom corner cup
+RAMP_BOT = H_BOT - H_RAIL       # 4.40 mm 45-deg drop from bottom riser to side rails
+LEAN = 4.0                      # deg, bottom wall leans back past phone's ~3.2 deg camera tilt
+
+USBW = 14.0                     # USB-C pass-through notch width
+USBZ = 2.0                      # USB-C notch floor thickness
+
+R_FRONT = 3.5                   # outer front corner radius
+R_REAR = 15.0                   # outer rear corner radius
+
+# ---- 1. Outer plan silhouette ----------------------------------------------
+_plan = union([
+    box(OUT_W, L_TOTAL - R_FRONT - R_REAR + 2.0, 20.0,
+        at=(0, R_FRONT + (L_TOTAL - R_FRONT - R_REAR) / 2, 10.0)),
+    box(OUT_W - 2 * R_FRONT, R_FRONT + 2.0, 20.0, at=(0, (R_FRONT + 2.0) / 2, 10.0)),
+    box(OUT_W - 2 * R_REAR, R_REAR + 2.0, 20.0, at=(0, L_TOTAL - (R_REAR + 2.0) / 2, 10.0)),
+    cyl(R_FRONT, 20.0, segs=64, at=(-(HALF_W - R_FRONT), R_FRONT, 10.0)),
+    cyl(R_FRONT, 20.0, segs=64, at=( (HALF_W - R_FRONT), R_FRONT, 10.0)),
+    cyl(R_REAR,  20.0, segs=64, at=(-(HALF_W - R_REAR), L_TOTAL - R_REAR, 10.0)),
+    cyl(R_REAR,  20.0, segs=64, at=( (HALF_W - R_REAR), L_TOTAL - R_REAR, 10.0)),
+])
+
+# ---- 2. Base side elevation + asymmetric upper-left corner brace -----------
+_prof_base = [
+    (0, 0),
+    (L_TOTAL + 1.0, 0),
+    (L_TOTAL + 1.0, H_RAIL),
+    (YC + RAMP_BOT, H_RAIL),
+    (YC, H_BOT),
+    (0, H_BOT),
+]
+_base = extrude2d(_prof_base, -(HALF_W + 2.0), HALF_W + 2.0)
+  | rot(90, 0, 0)
+  | rot(0, 0, 90)
+
+# Upper-left (-X) corner brace rises smoothly from H_RAIL (3.6) to H_TOP (6.5)
+# Overlap bottom at H_RAIL - 0.5 = 3.1 mm to avoid coplanar boolean faces.
+_prof_ul = [
+    (110.0, H_RAIL - 0.5),
+    (L_TOTAL + 1.0, H_RAIL - 0.5),
+    (L_TOTAL + 1.0, H_TOP),
+    (116.0, H_TOP),
+]
+_ul_add = extrude2d(_prof_ul, -(HALF_W + 2.0), 0.0)
+  | rot(90, 0, 0)
+  | rot(0, 0, 90)
+
+_body = _base | add(_ul_add) | intersect(_plan)
+
+# ---- 3. 100% open-floor phone pocket ---------------------------------------
+# Bottom section leans back 4 deg; upper section is vertical up to Y_TOP_IN.
+def rounded_rect_cutter(w, l, r, h) = union([
+    box(w - 2 * r, l, h, at=(0, l / 2, h / 2 - 2.0)),
+    box(w, l - 2 * r, h, at=(0, r + (l - 2 * r) / 2, h / 2 - 2.0)),
+    cyl(r, h, segs=64, at=(-(w / 2 - r), r, h / 2 - 2.0)),
+    cyl(r, h, segs=64, at=( (w / 2 - r), r, h / 2 - 2.0)),
+    cyl(r, h, segs=64, at=(-(w / 2 - r), l - r, h / 2 - 2.0)),
+    cyl(r, h, segs=64, at=( (w / 2 - r), l - r, h / 2 - 2.0)),
+])
+
+_pocket_bot = rounded_rect_cutter(PKW, 50.0, PKR, 24.0)
+  | rot(LEAN, 0, 0)
+  | move(0, SHIFT, 0)
+
+_pocket_top = rounded_rect_cutter(PKW, Y_TOP_IN - (SHIFT + 18.0), PKR, 24.0)
+  | move(0, SHIFT + 18.0, 0)
+
+# ---- 4. Top volume-button relief gap (X = -2 .. +22 mm completely open) ----
+# Plus 1.2 mm 45-deg tip chamfers on the four exposed ends at X = -2 and X = +22.
+_d_cham = box(6.0, 6.0, 24.0) | rot(0, 0, 45)
+_vol_gap = union([
+    box(24.0, 12.0, 24.0, at=(10.0, Y_TOP_IN + 3.0, 8.0)),
+    _d_cham | move(-0.5, Y_TOP_IN - 1.543, 8.0),
+    _d_cham | move(-0.5, L_TOTAL  + 1.543, 8.0),
+    _d_cham | move(20.5, Y_TOP_IN - 1.543, 8.0),
+    _d_cham | move(20.5, L_TOTAL  + 1.543, 8.0),
+])
+
+# ---- 5. Bottom riser bar USB-C notch & ventilation/weight-saving cutouts ---
+_usb = box(USBW, SHIFT + 6.0, 16.0, at=(0, SHIFT / 2, USBZ + 8.0))
+
+def slot_cutter(w, l, r, h) = union([
+    box(w - 2 * r, l, h),
+    box(w, l - 2 * r, h),
+    cyl(r, h, segs=64, at=(-(w / 2 - r), -(l / 2 - r), 0)),
+    cyl(r, h, segs=64, at=( (w / 2 - r), -(l / 2 - r), 0)),
+    cyl(r, h, segs=64, at=(-(w / 2 - r),  (l / 2 - r), 0)),
+    cyl(r, h, segs=64, at=( (w / 2 - r),  (l / 2 - r), 0)),
+])
+
+_vent_in  = slot_cutter(14.0, 13.0, 3.0, 16.0)
+_vent_out = slot_cutter(15.0, 13.5, 3.5, 16.0)
+
+_front_vents = union([
+    _vent_in  | move(-17.0, 9.5, 5.0),
+    _vent_in  | move( 17.0, 9.5, 5.0),
+    _vent_out | move(-35.0, 9.75, 5.0),
+    _vent_out | move( 35.0, 9.75, 5.0),
+])
+
+# ---- 6. Side airflow/vent scallops across coil zone (Y = SHIFT + 26 .. +86) -
+# 5 cylindrical scallops per side dipping from H_RAIL (3.6) to Z = 1.8 mm.
+_scallop_y = [SHIFT + 32.0 + i * 12.0 for i in range(5)]  # 52, 64, 76, 88, 100
+_scallop_cyl = cyl(5.5, 16.0, segs=64, axis=x)
+_side_vents_L = [_scallop_cyl | move(-48.0, yv, 1.8 + 5.5) for yv in _scallop_y]
+_side_vents_R = [_scallop_cyl | move( 48.0, yv, 1.8 + 5.5) for yv in _scallop_y]
+
+# ---- Final Assembly --------------------------------------------------------
+spacer = _body
+  | cut(_pocket_bot)
+  | cut(_pocket_top)
+  | cut(_vol_gap)
+  | cut(_usb)
+  | cut(_front_vents)
+  | cut(_side_vents_L)
+  | cut(_side_vents_R)
+  | mat("petg_sage", color=(0.24, 0.54, 0.42), roughness=0.55)

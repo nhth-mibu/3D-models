@@ -1,0 +1,66 @@
+units("mm")
+
+# ---- Context Parameters ----------------------------------------------------
+SHIFT  = 20.0
+SLOT_W = 108.0
+
+# ---- Folded iPhone Duo -----------------------------------------------------
+PW = 84.10
+PL = 117.80
+PT = 11.30
+PR = 11.52
+
+# ---- 1. Charging Pad & Front Ledge -----------------------------------------
+_pad_base = box(SLOT_W + 24, 165, 4, z0=-4, at=(0, 72, 0))
+_ledge    = box(SLOT_W + 24, 10, 12, z0=-4, at=(0, -5, 0))
+pad = union([_pad_base, _ledge])
+  | mat("pad", color=(0.14, 0.14, 0.16), roughness=0.85)
+
+# ---- 2. Subtle Translucent Slot Side Walls at X = +/- SLOT_W/2 -------------
+_wall_l = box(4, 165, 14, z0=0, at=(-(SLOT_W / 2 + 2), 72, 0))
+_wall_r = box(4, 165, 14, z0=0, at=( (SLOT_W / 2 + 2), 72, 0))
+slot_walls = union([_wall_l, _wall_r])
+  | mat("slot_wall", color=(0.40, 0.44, 0.50), alpha=0.25, roughness=0.6)
+
+# ---- 3. Bright Green Dia 64 mm MagSafe Coil Keep-Out Disc ------------------
+coil_keepout = cyl(32.0, 0.4, segs=64, z0=0.05, at=(0, SHIFT + 56.5, 0))
+  | mat("coil_keepout", color=(0.10, 0.88, 0.25), roughness=0.35)
+
+# ---- 4. Spacer in Position -------------------------------------------------
+spacer = load("spring-bumper.stl")
+  | mat("petg_teal", color=(0.14, 0.56, 0.68), roughness=0.55)
+
+# ---- 5. Translucent Ghost iPhone Duo (tilted 3.2 deg by camera bump) -------
+_cx = PW / 2 - PR
+_cy0 = PR
+_cy1 = PL - PR
+_phone_body = union([
+  box(PW - 2 * PR, PL, PT, z0=0, at=(0, PL / 2, 0)),
+  box(PW, PL - 2 * PR, PT, z0=0, at=(0, PL / 2, 0)),
+  cyl(PR, PT, segs=64, z0=0, at=(-_cx, _cy0, 0)),
+  cyl(PR, PT, segs=64, z0=0, at=( _cx, _cy0, 0)),
+  cyl(PR, PT, segs=64, z0=0, at=(-_cx, _cy1, 0)),
+  cyl(PR, PT, segs=64, z0=0, at=( _cx, _cy1, 0))
+])
+
+# Underside camera bump + twin lenses (~5.72 mm proud at ~102.5 mm from bottom)
+_cam_w = 34.0
+_cam_h = 30.0
+_cam_r = 7.5
+_cam_x = -PW / 2 + 21.0
+_cam_y = 97.5
+_cam_bump = union([
+  box(_cam_w - 2 * _cam_r, _cam_h, 3.4, z0=-3.2, at=(_cam_x, _cam_y, 0)),
+  box(_cam_w, _cam_h - 2 * _cam_r, 3.4, z0=-3.2, at=(_cam_x, _cam_y, 0)),
+  cyl(_cam_r, 3.4, segs=32, z0=-3.2, at=(_cam_x - (_cam_w / 2 - _cam_r), _cam_y - (_cam_h / 2 - _cam_r), 0)),
+  cyl(_cam_r, 3.4, segs=32, z0=-3.2, at=(_cam_x + (_cam_w / 2 - _cam_r), _cam_y - (_cam_h / 2 - _cam_r), 0)),
+  cyl(_cam_r, 3.4, segs=32, z0=-3.2, at=(_cam_x - (_cam_w / 2 - _cam_r), _cam_y + (_cam_h / 2 - _cam_r), 0)),
+  cyl(_cam_r, 3.4, segs=32, z0=-3.2, at=(_cam_x + (_cam_w / 2 - _cam_r), _cam_y + (_cam_h / 2 - _cam_r), 0))
+])
+_lens1 = cyl(7.0, 2.35, segs=48, z0=-5.35, at=(_cam_x - 7.5, 102.5, 0))
+_lens2 = cyl(7.0, 2.35, segs=48, z0=-5.35, at=(_cam_x + 7.5, 102.5, 0))
+
+phone_ghost = union([_phone_body, _cam_bump, _lens1, _lens2])
+  | rot(3.2, 0, 0)
+  | move(0, SHIFT, 0)
+  | mat("phone_ghost", color=(0.35, 0.65, 0.95), alpha=0.30, roughness=0.25)
