@@ -13,7 +13,7 @@ It does what the browser playground does, offline:
 
 Shortcuts: `Ctrl/Cmd+O` open, `Ctrl/Cmd+S` save, `Ctrl/Cmd+Shift+S` save as.
 You can also start it with a file: `sculta-viewer path/to/model.sculta`.
-Scripts that import files can read them from the script's own folder.
+Saved scripts can import files inside the script's own folder (relative paths resolve from the current working directory; unsaved scripts and presets disallow filesystem imports).
 
 ## Download
 
@@ -47,8 +47,10 @@ without a GPU it falls back to software rendering).
 ## How it works
 
 The Sculta engine (`sculta-core`, `sculta-lang`) is linked in directly, pinned to a commit
-in `Cargo.toml`. Scripts run on a background thread. The 3D view is drawn by a small CPU
-rasterizer (`src/render.rs`), so there is no GPU code to maintain and it works on any iced backend.
+in `Cargo.toml`. Scripts run on a background thread (with strict manifold checking enabled
+by default and toggleable in the toolbar). When a GPU is available, the 3D viewport renders
+directly on the GPU via `wgpu` (`src/gpu.rs` + `src/shader.wgsl`); on software-only systems
+(`tiny-skia`), it automatically falls back to the CPU rasterizer (`src/render.rs`).
 
 ## Licence
 

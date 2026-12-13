@@ -7,7 +7,7 @@ license = "GPL-3.0-or-later"
 description = "Lightweight desktop playground and viewer for Sculta scripts"
 
 [dependencies]
-iced = { version = "0.14", default-features = false, features = ["wgpu", "tiny-skia", "image", "highlighter", "thread-pool", "x11", "wayland", "linux-theme-detection"] }
+iced = { version = "0.14", default-features = false, features = ["advanced", "wgpu", "tiny-skia", "image", "highlighter", "thread-pool", "x11", "wayland", "linux-theme-detection"] }
 sculta-core = { git = "https://github.com/wrong-nebula/sculta", rev = "ad920b892b0e4db71b7876c4367418a1d02ffeca" }
 sculta-lang = { git = "https://github.com/wrong-nebula/sculta", rev = "ad920b892b0e4db71b7876c4367418a1d02ffeca" }
 rfd = "0.15"

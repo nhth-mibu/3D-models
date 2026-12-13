@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: sculta-viewer-${{ github.ref }}
@@ -46,10 +46,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+          components: clippy
 
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: sculta-viewer
+
+      - name: Clippy
+        run: cargo clippy --all-targets --target ${{ matrix.target }} -- -D warnings
 
       - name: Test
         run: cargo test --release --target ${{ matrix.target }}
@@ -62,7 +66,7 @@ jobs:
         run: |
           mkdir -p dist/sculta-viewer
           cp target/${{ matrix.target }}/release/sculta-viewer dist/sculta-viewer/
-          cp README.md dist/sculta-viewer/
+          cp README.md LICENSE dist/sculta-viewer/
           tar -C dist -czf dist/sculta-viewer-${{ matrix.name }}.tar.gz sculta-viewer
 
       - name: Package (Windows)
@@ -71,17 +75,19 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force dist/sculta-viewer | Out-Null
           Copy-Item target/${{ matrix.target }}/release/sculta-viewer.exe dist/sculta-viewer/
-          Copy-Item README.md dist/sculta-viewer/
+          Copy-Item README.md, LICENSE dist/sculta-viewer/
           Compress-Archive -Path dist/sculta-viewer -DestinationPath dist/sculta-viewer-${{ matrix.name }}.zip
 
       - name: Package (macOS app)
         if: runner.os == 'macOS'
         run: |
           APP="dist/Sculta Viewer.app"
-          mkdir -p "$APP/Contents/MacOS"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
           cp target/${{ matrix.target }}/release/sculta-viewer "$APP/Contents/MacOS/"
+          cp README.md LICENSE "$APP/Contents/Resources/"
           VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
           sed "s/__VERSION__/$VERSION/" packaging/Info.plist > "$APP/Contents/Info.plist"
+          plutil -lint "$APP/Contents/Info.plist"
           codesign --force --deep -s - "$APP"
           (cd dist && ditto -c -k --keepParent "Sculta Viewer.app" sculta-viewer-${{ matrix.name }}.zip)
 
@@ -96,6 +102,8 @@ jobs:
     # Keep one always-current download page for the latest viewer on main.
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     defaults:
       run:
