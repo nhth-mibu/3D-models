@@ -1,0 +1,53 @@
+units("mm")
+# parameters (trig is in radians)
+SHIFT = 20
+SLOT_W = 108
+PH_W = 84.1
+PH_R = 11.5
+CLR = 0.5
+WALL_H = 8
+CHEEK_T = 2.4
+CHEEK_H = 6
+CHEEK_L = 12
+CAB_W = 14
+CAB_H = 6
+FR = 2
+CH = 0.6
+
+W2 = (SLOT_W-8)/2
+cx = PH_W/2-PH_R
+cy = SHIFT+PH_R
+ri = PH_R+CLR
+ro = ri+CHEEK_T
+ye = SHIFT+CHEEK_L
+N = 24
+M = 8
+Q = pi/2
+
+# wall: SHIFT deep, front face on the ledge (y=0), back face carries the phone
+def rr(i) = [(W2-FR+(FR-i)*cos(k*Q/M), SHIFT-FR+(FR-i)*sin(k*Q/M)) for k in range(M+1)] + [(-W2+FR+(FR-i)*cos(Q+k*Q/M), SHIFT-FR+(FR-i)*sin(Q+k*Q/M)) for k in range(M+1)] + [(-W2+FR+(FR-i)*cos(2*Q+k*Q/M), FR+(FR-i)*sin(2*Q+k*Q/M)) for k in range(M+1)] + [(W2-FR+(FR-i)*cos(3*Q+k*Q/M), FR+(FR-i)*sin(3*Q+k*Q/M)) for k in range(M+1)]
+wall = loft([(0,rr(0)),(WALL_H-CH,rr(0)),(WALL_H,rr(CH))])
+
+# cheeks: constant-thickness band concentric with the phone corner, R2 outer end corner
+fy = ye-FR
+fx = cx+sqrt((ro-FR)*(ro-FR)-(fy-cy)*(fy-cy))
+phi = atan2(fy-cy, fx-cx)
+d = ro-FR
+a = ((ri+CH)*(ri+CH)-(FR-CH)*(FR-CH)+d*d)/(2*d)
+hh = sqrt((ri+CH)*(ri+CH)-a*a)
+ux = (fx-cx)/d
+uy = (fy-cy)/d
+px = cx+a*ux-hh*uy
+py = cy+a*uy+hh*ux
+def cheek(i, f_end, i_top) = [(cx+(ro-i)*cos(asin((SHIFT-cy)/(ro-i))), SHIFT-1.5)] + [(cx+(ro-i)*cos(asin((SHIFT-cy)/(ro-i))*(1-k/N)+phi*k/N), cy+(ro-i)*sin(asin((SHIFT-cy)/(ro-i))*(1-k/N)+phi*k/N)) for k in range(N+1)] + [(fx+(FR-i)*cos(phi+(f_end-phi)*k/M), fy+(FR-i)*sin(phi+(f_end-phi)*k/M)) for k in range(1,M+1)] + [(cx+(ri+i)*cos(i_top*(1-k/N)+asin((SHIFT-cy)/(ri+i))*k/N), cy+(ri+i)*sin(i_top*(1-k/N)+asin((SHIFT-cy)/(ri+i))*k/N)) for k in range(N+1)] + [(cx+(ri+i)*cos(asin((SHIFT-cy)/(ri+i))), SHIFT-1.5)]
+b = cheek(0, Q, 0)
+t = cheek(CH, atan2(py-fy, px-fx), atan2(py-cy, px-cx))
+right = loft([(0,b),(CHEEK_H-CH,b),(CHEEK_H,t)])
+left = right | mirror(x)
+
+# cable notch, open at the top, with chamfered rim
+z0 = WALL_H-CAB_H
+h = CAB_W/2
+notch = extrude2d([(-h,z0),(h,z0),(h,WALL_H-CH),(h+CH+0.5,WALL_H+0.5),(-h-CH-0.5,WALL_H+0.5),(-h,WALL_H-CH)], -SHIFT-1, 1) | rot(90,0,0)
+
+part = union([wall, right, left]) | cut(notch)

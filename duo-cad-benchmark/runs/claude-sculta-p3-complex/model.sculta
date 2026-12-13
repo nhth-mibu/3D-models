@@ -1,0 +1,51 @@
+# iPhone Duo (folded) drop-in cradle for the Tesla Model Y Juniper wireless pad. Units: mm.
+# X = across the slot, Y = from the front ledge (0) to the far end, Z = up (floor bottom = 0).
+units("mm")
+
+# --- top-level parameters ---
+SHIFT = 20        # phone offset away from the ledge
+SLOT_W = 108      # outer frame width
+
+FLOOR = 2.0
+PH_W = 84.10
+PH_L = 117.80
+PH_R = 11.5
+CLR = 0.5
+WALL = 1.6
+H_TALL = 6        # wall heights above the floor
+H_LOW = 3
+FR = 0.8          # outside top edge radius
+N = 24            # segments per plan corner
+NC = 128          # coil hole segments
+
+# --- derived ---
+L = SHIFT + PH_L + 1 + 4
+PW = PH_W + 2*CLR
+PL = PH_L + 2*CLR
+PR = PH_R + CLR
+PCY = SHIFT + PL/2
+Y_END = SHIFT + PL - PR          # far end (corners + end stop) is low beyond this
+BTN_Y = SHIFT + PH_L - 43        # side button / Camera Control centre
+VOL_X = -PH_W/2 + 51             # volume button centre
+COIL_Y = SHIFT + 56.5
+
+def rr(cx, cy, w, l, r) = [(cx+w/2-r+r*cos(i*pi/2/N), cy+l/2-r+r*sin(i*pi/2/N)) for i in range(N+1)] + [(cx-w/2+r+r*cos(pi/2+i*pi/2/N), cy+l/2-r+r*sin(pi/2+i*pi/2/N)) for i in range(N+1)] + [(cx-w/2+r+r*cos(pi+i*pi/2/N), cy-l/2+r+r*sin(pi+i*pi/2/N)) for i in range(N+1)] + [(cx+w/2-r+r*cos(3*pi/2+i*pi/2/N), cy-l/2+r+r*sin(3*pi/2+i*pi/2/N)) for i in range(N+1)]
+def vent(x, y) = extrude2d(rr(x, SHIFT+y, 20, 4, 1), -3, 6)
+
+# floor plate
+_plate = extrude2d(rr(0, L/2, SLOT_W, L, 8), 0, FLOOR) | bevel(top_rim, FR, segs=4)
+
+# pocket walls
+_lowb = extrude2d(rr(0, PCY, PW+2*WALL, PL+2*WALL, PR+WALL), 1, FLOOR+H_LOW) | bevel(top_rim, FR, segs=4)
+_tallb = extrude2d(rr(0, PCY, PW+2*WALL, PL+2*WALL, PR+WALL), 0.5, FLOOR+H_TALL) | bevel(top_rim, FR, segs=4)
+_region = box(120, Y_END, 20, at=(0, Y_END/2, 10)) | cut(box(20, 14, 40, at=(PW/2+WALL, BTN_Y, 10)))
+_ring = _lowb | add(_tallb | intersect(_region))
+_ring = _ring | cut(extrude2d(rr(0, PCY, PW, PL, PR), -1, 20))
+_ring = _ring | cut(box(14, 8, 30, at=(0, SHIFT-WALL/2, 5)))           # USB-C cable notch
+_ring = _ring | cut(box(16, 8, 30, at=(VOL_X, SHIFT+PL+WALL/2, 5)))    # volume button gap
+
+# floor cut-outs: coil hole (circumscribed, never inside 64 dia) and 3 x 5 vents
+_coil = cyl(32/cos(pi/NC), 12, segs=NC, at=(0, COIL_Y, 1))
+_vents = [vent(-25, y) for y in [7, 15, 97, 105, 113]] + [vent(0, y) for y in [7, 15, 97, 105, 113]] + [vent(25, y) for y in [7, 15, 97, 105, 113]]
+
+cradle = _plate | add(_ring) | cut(_coil) | cut(_vents)

@@ -1,0 +1,1 @@
+{"mcpServers":{"blender":{"command":"/home/ntmb/.local/bin/blender-mcp","args":[],"env":{"BLENDER_MCP_PORT":"9876","BLENDER_PATH":"/snap/bin/blender"}}}}

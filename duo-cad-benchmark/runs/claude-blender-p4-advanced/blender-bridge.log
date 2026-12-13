@@ -1,0 +1,6 @@
+MCP server started on localhost:9876, press Ctrl+C to exit.
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:31:17)
+Timer 'STL Export' took 1.12 ms
+Timer 'STL Export' took 0.37 ms
+Timer 'STL Import' took 1.28 ms
+Timer 'STL Import' took 0.82 ms

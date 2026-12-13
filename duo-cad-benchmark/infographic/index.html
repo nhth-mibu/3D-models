@@ -1,0 +1,306 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="freeform">
+<style>
+  .bx { --c-sculta: var(--bx-c0); --c-blender: var(--bx-c1); --c-solidcraft: var(--bx-c2); display: flex; flex-direction: column; gap: var(--cds-gap-xl); }
+  .bx h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+  .bx h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-xs); }
+  .bx .lede { font-size: var(--cds-font-size-body); max-width: 62ch; margin: var(--cds-gap-sm) 0 0; line-height: 1.5; }
+  .bx .sub { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: 0 0 var(--cds-gap-md); max-width: 70ch; line-height: 1.45; }
+  .bx .card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); }
+  .bx .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--cds-gap-md); }
+  .bx .tile .app { display: flex; align-items: center; gap: var(--cds-gap-xs); font-weight: var(--cds-font-weight-medium); }
+  .bx .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+  .bx .sw.sculta { background: var(--c-sculta); } .bx .sw.blender { background: var(--c-blender); } .bx .sw.solidcraft { background: var(--c-solidcraft); }
+  .bx .kv { display: grid; grid-template-columns: 1fr 1fr; gap: var(--cds-gap-sm); margin-top: var(--cds-gap-sm); }
+  .bx .big { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .bx .lab { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .bx .legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-bottom: var(--cds-gap-sm); }
+  .bx .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .bx .chart { position: relative; min-height: 260px; }
+  .bx .chart svg { display: block; width: 100%; }
+  .bx .chart text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); }
+  .bx .chart .panel-title { fill: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+  .bx .chart .grid line { stroke: var(--cds-chart-grid); }
+  .bx .chart .domain { stroke: var(--cds-chart-axis); }
+  .bx .tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 6px 8px; font-size: var(--cds-font-size-caption); line-height: 1.4; white-space: nowrap; z-index: 2; }
+  .bx .tip b { font-weight: var(--cds-font-weight-medium); }
+  .bx .gallery-wrap { overflow-x: auto; }
+  .bx .gallery { display: grid; grid-template-columns: minmax(96px, auto) repeat(4, minmax(120px, 1fr)); gap: var(--cds-gap-sm); min-width: 600px; }
+  .bx .gh { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); text-align: center; align-self: end; }
+  .bx .gr { font-size: var(--cds-font-size-caption); display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+  .bx .gr .cli { color: var(--color-fg-muted); }
+  .bx .shot { background: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 4px; display: flex; flex-direction: column; align-items: center; min-height: 120px; }
+  .bx .shot img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; }
+  .bx .shot .cap { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; text-align: center; }
+  .bx .shot .none { aspect-ratio: 4 / 3; width: 100%; display: flex; align-items: center; justify-content: center; color: var(--color-bad); font-size: var(--cds-font-size-caption); text-align: center; }
+  .bx .tbl-wrap { overflow-x: auto; }
+  .bx table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+  .bx th, .bx td { padding: 5px 8px; border-bottom: 1px solid var(--color-border-line); text-align: right; white-space: nowrap; }
+  .bx th { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
+  .bx th:nth-child(-n+3), .bx td:nth-child(-n+3) { text-align: left; }
+  .bx details { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.5; }
+  .bx details summary { cursor: pointer; color: var(--color-fg); }
+  .bx details li { margin: 4px 0; }
+</style>
+
+<div class="bx" data-read lang="en">
+  <header id="top">
+    <h1>Sculta vs Blender vs SolidCraft: AI-built 3D prints</h1>
+    <p class="lede">Four charging spacers for an iPhone Duo on a 2025 Tesla Model Y Juniper AWD (EU) pad, each built by an AI agent through the app's MCP server, from three CLIs: 36 runs. <span data-draw="takeaway">—</span></p>
+  </header>
+
+  <section id="apps">
+    <h2>Average per app, all levels and CLIs</h2>
+    <p class="sub">Time is wall-clock from prompt to exported part. Fresh tokens are those not read from the prompt cache: new input, cache writes and output. Completed runs only.</p>
+    <div class="tiles">
+      <div class="card tile" id="tile-sculta" data-embeddable>
+        <div class="app"><i class="sw sculta"></i>Sculta</div>
+        <div class="kv">
+          <div><div class="big" data-draw="t-sculta-s" data-source="byApp" data-field="avg_wall_s" data-where="tool=sculta">—</div><div class="lab">seconds per part</div></div>
+          <div><div class="big" data-draw="t-sculta-k" data-source="byApp" data-field="avg_fresh_tok" data-where="tool=sculta">—</div><div class="lab">fresh tokens per part</div></div>
+        </div>
+      </div>
+      <div class="card tile" id="tile-blender" data-embeddable>
+        <div class="app"><i class="sw blender"></i>Blender</div>
+        <div class="kv">
+          <div><div class="big" data-draw="t-blender-s" data-source="byApp" data-field="avg_wall_s" data-where="tool=blender">—</div><div class="lab">seconds per part</div></div>
+          <div><div class="big" data-draw="t-blender-k" data-source="byApp" data-field="avg_fresh_tok" data-where="tool=blender">—</div><div class="lab">fresh tokens per part</div></div>
+        </div>
+      </div>
+      <div class="card tile" id="tile-solidcraft" data-embeddable>
+        <div class="app"><i class="sw solidcraft"></i>SolidCraft</div>
+        <div class="kv">
+          <div><div class="big" data-draw="t-solidcraft-s" data-source="byApp" data-field="avg_wall_s" data-where="tool=solidcraft">—</div><div class="lab">seconds per part</div></div>
+          <div><div class="big" data-draw="t-solidcraft-k" data-source="byApp" data-field="avg_fresh_tok" data-where="tool=solidcraft">—</div><div class="lab">fresh tokens per part</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="speed" data-embeddable>
+    <h2>Time to a finished part, by complexity level</h2>
+    <p class="sub">Seconds, one bar per run. Each panel is one CLI.</p>
+    <div class="legend"><span><i class="sw sculta"></i>Sculta</span><span><i class="sw blender"></i>Blender</span><span><i class="sw solidcraft"></i>SolidCraft</span></div>
+    <div class="chart" data-draw="chart-time" data-source="runs"></div>
+  </section>
+
+  <section class="card" id="tokens" data-embeddable>
+    <h2>Fresh tokens per part, by complexity level</h2>
+    <p class="sub">Thousands of uncached tokens, one bar per run. Cache reads are left out here (they are in the table): every CLI re-reads its cached context on each call, so totals mostly track the number of calls.</p>
+    <div class="legend"><span><i class="sw sculta"></i>Sculta</span><span><i class="sw blender"></i>Blender</span><span><i class="sw solidcraft"></i>SolidCraft</span></div>
+    <div class="chart" data-draw="chart-tok" data-source="runs"></div>
+  </section>
+
+  <section class="card" id="models" data-embeddable>
+    <h2>The parts they built</h2>
+    <p class="sub">Each exported STL rendered the same way: same camera angle, PETG orange, scaled to fit. Level 1 is a plain spacer block; 2 a U-spacer with cheeks and a cable slot; 3 a full cradle with a 64 mm coil window and vents; 4 a two-part adjustable kit (dovetail rail with detents, sliding stop).</p>
+    <div class="gallery-wrap"><div class="gallery" data-draw="gallery" data-source="runs"></div></div>
+  </section>
+
+  <section class="card" id="table" data-embeddable>
+    <h2>All runs</h2>
+    <div class="tbl-wrap">
+      <table data-source="runs" data-row-key="run">
+        <thead><tr>
+          <th data-field="cli">CLI</th><th data-field="tool">App</th><th data-field="level">Level</th>
+          <th data-field="wall_s">Time s</th><th data-field="calls">Model calls</th>
+          <th data-field="fresh_tok">Fresh tok</th><th data-field="total_tok">Total tok</th><th data-field="output_tok">Output tok</th>
+          <th data-field="triangles">Triangles</th><th data-field="volume_mm3">Volume mm³</th><th data-field="size_mm">Size mm</th>
+          <th data-field="watertight">Watertight</th><th data-field="step">STEP</th>
+        </tr></thead>
+        <tbody data-draw="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details id="method">
+    <summary>How this was measured</summary>
+    <ul>
+      <li>Every run got the same prompt: the level's part description plus shared phone and car data (Duo folded 84.1 × 117.8 × 11.3 mm, coil 56.5 mm from the bottom, 20 mm shift, 108 mm slot, 64 mm keep-out round the coil, PETG print rules). Runs went one at a time on one machine, 13 Dec 2026.</li>
+      <li>Each run saw only its own app's MCP server: Sculta's sculta-mcp, the official Blender Lab MCP server (v1.0.3) with a fresh headless Blender 5.3.1 per run, and SolidCraft's built-in headless MCP server.</li>
+      <li>Claude Code and Antigravity (agy) both ran Claude Sonnet 5.5 at medium effort, so their difference is the harness. Codex CLI ran OpenAI gpt-6.2-astra at medium effort (its default), so its numbers mix model and harness.</li>
+      <li>Model calls: Claude Code's reported turns; agy's model generations from its saved conversation; Codex's MCP tool calls plus its final answer.</li>
+      <li>Tokens are as each CLI reports them. Codex and agy count cache reads separately from new input; Claude Code also reports cache writes, which count as fresh here.</li>
+      <li>Triangles, volume, size and watertightness were measured from each exported STL with trimesh, the same way for every app. Triangle counts mostly show how finely an app tessellates curves, not how complex the part is. Blender cannot write STEP.</li>
+      <li>Two agy runs at level 4 first hit agy's 5-hour limit on Claude models and were re-run after it reset; the failed attempts are not counted.</li>
+      <li>Not graded: whether each part is dimensionally correct. Volumes at levels 2 and 3 differ between runs because the agents read the prompt differently (for example whether the 8 mm wall height includes the base).</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+  // Fixed series order and colours: one per app, never re-ordered by rank.
+  window.BX_APPS = [
+    {key: 'sculta', name: 'Sculta'},
+    {key: 'blender', name: 'Blender'},
+    {key: 'solidcraft', name: 'SolidCraft'},
+  ];
+  window.BX_CLIS = [
+    {key: 'claude', name: 'Claude Code', model: 'Sonnet 5.5'},
+    {key: 'agy', name: 'Antigravity CLI', model: 'Sonnet 5.5'},
+    {key: 'codex', name: 'Codex CLI', model: 'gpt-6.2-astra'},
+  ];
+  window.BX_LEVELS = [1, 2, 3, 4];
+  document.querySelectorAll('.bx').forEach((el) => {
+    el.style.setProperty('--bx-c0', dash.colors[0]);
+    el.style.setProperty('--bx-c1', dash.colors[1]);
+    el.style.setProperty('--bx-c2', dash.colors[2]);
+  });
+
+  dash.calc('byApp', {
+    title: 'Average per app',
+    description: 'Mean time and fresh tokens per completed run, for each app across all CLIs and levels.',
+    inputs: ['runs'],
+    fn: (runs) => {
+      const ok = runs.filter((r) => r.ok === 'True' || r.ok === true);
+      return ['sculta', 'blender', 'solidcraft'].map((tool) => {
+        const rs = ok.filter((r) => r.tool === tool);
+        const mean = (f) => rs.length ? rs.reduce((s, r) => s + Number(r[f]), 0) / rs.length : null;
+        return {tool, runs: rs.length, avg_wall_s: Math.round(mean('wall_s')), avg_fresh_tok: Math.round(mean('fresh_tok'))};
+      });
+    },
+  });
+</script>
+
+<script>
+  const fmtK = (v) => v >= 1e6 ? d3.format('.2~f')(v / 1e6) + 'M' : v >= 1e3 ? d3.format('.0f')(v / 1e3) + 'k' : String(v);
+  window.BX_fmtK = fmtK;
+
+  // Headline tiles.
+  ['sculta', 'blender', 'solidcraft'].forEach((tool) => {
+    dash.draw(`t-${tool}-s`, (el) => {
+      const d = dash.data('byApp');
+      const row = d.status === 'ok' && d.data ? d.data.find((r) => r.tool === tool) : null;
+      el.textContent = row && row.avg_wall_s != null ? String(row.avg_wall_s) : '—';
+    });
+    dash.draw(`t-${tool}-k`, (el) => {
+      const d = dash.data('byApp');
+      const row = d.status === 'ok' && d.data ? d.data.find((r) => r.tool === tool) : null;
+      el.textContent = row && row.avg_fresh_tok != null ? fmtK(row.avg_fresh_tok) : '—';
+    });
+  });
+
+  // Takeaway sentence: who leads is decided by the data.
+  dash.draw('takeaway', (el) => {
+    const d = dash.data('byApp');
+    if (d.status !== 'ok' || !d.data) { el.textContent = '—'; return; }
+    const name = (k) => window.BX_APPS.find((a) => a.key === k).name;
+    const rows = d.data.filter((r) => r.runs > 0);
+    const fast = [...rows].sort((a, b) => a.avg_wall_s - b.avg_wall_s);
+    const lean = [...rows].sort((a, b) => a.avg_fresh_tok - b.avg_fresh_tok);
+    el.textContent = `${name(fast[0].tool)} was fastest on average (${fast[0].avg_wall_s} s per part, against ${fast[fast.length - 1].avg_wall_s} s for ${name(fast[fast.length - 1].tool)}), and ${name(lean[0].tool)} used the fewest fresh tokens (${fmtK(lean[0].avg_fresh_tok)} against ${fmtK(lean[lean.length - 1].avg_fresh_tok)} for ${name(lean[lean.length - 1].tool)}).`;
+  });
+</script>
+
+<script>
+  // Small-multiple grouped bars: one panel per CLI, x = level, a bar per app.
+  window.BX_bars = (el, field, toLabel, unitLabel) => {
+    const d = dash.data('runs');
+    el.replaceChildren();
+    if (d.status === 'error') { el.textContent = 'This chart could not load its data.'; return; }
+    if (d.status !== 'ok') { el.textContent = '—'; return; }
+    const runs = d.data.filter((r) => r.ok === 'True');
+    const W = el.clientWidth || 600;
+    const cols = W >= 760 ? 3 : 1;
+    const gap = 24, panelW = (W - gap * (cols - 1)) / cols, panelH = 200;
+    const m = {t: 22, r: 6, b: 26, l: 40};
+    const rowsN = Math.ceil(window.BX_CLIS.length / cols);
+    const H = rowsN * (panelH + 18);
+    const yMax = d3.max(runs, (r) => Number(r[field])) || 1;
+    const y = d3.scaleLinear().domain([0, yMax]).nice().range([panelH - m.b, m.t]);
+    const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H)
+      .attr('role', 'img').attr('aria-label', `${unitLabel} per run by complexity level, one panel per CLI, bars for Sculta, Blender and SolidCraft`);
+    const tip = d3.select(el).append('div').attr('class', 'tip').style('display', 'none');
+    window.BX_CLIS.forEach((cli, i) => {
+      const gx = (i % cols) * (panelW + gap), gy = Math.floor(i / cols) * (panelH + 18);
+      const g = svg.append('g').attr('transform', `translate(${gx},${gy})`);
+      const x0 = d3.scaleBand().domain(window.BX_LEVELS).range([m.l, panelW - m.r]).paddingInner(0.25).paddingOuter(0.1);
+      const x1 = d3.scaleBand().domain(window.BX_APPS.map((a) => a.key)).range([0, x0.bandwidth()]).padding(0.12);
+      g.append('text').attr('class', 'panel-title').attr('x', m.l).attr('y', 12).text(`${cli.name} · ${cli.model}`);
+      g.append('g').attr('class', 'grid').attr('transform', `translate(${m.l},0)`)
+        .call(d3.axisLeft(y).ticks(4).tickSize(-(panelW - m.l - m.r)).tickFormat(toLabel))
+        .call((a) => a.select('.domain').remove()).call((a) => a.selectAll('text').attr('x', -6));
+      g.append('g').attr('transform', `translate(0,${panelH - m.b})`).call(d3.axisBottom(x0).tickFormat((l) => `L${l}`).tickSizeOuter(0));
+      window.BX_LEVELS.forEach((lv) => {
+        window.BX_APPS.forEach((app, ai) => {
+          const r = runs.find((q) => q.cli === cli.key && q.tool === app.key && Number(q.level) === lv);
+          const bx = x0(lv) + x1(app.key), bw = x1.bandwidth();
+          if (!r) {
+            g.append('text').attr('x', bx + bw / 2).attr('y', panelH - m.b - 4).attr('text-anchor', 'middle').text('×');
+            return;
+          }
+          const v = Number(r[field]);
+          const top = y(v), h = Math.max(1, y(0) - top), rad = Math.min(4, bw / 2, h);
+          g.append('path').style('fill', dash.colors[ai])
+            .attr('d', `M${bx},${y(0)}V${top + rad}Q${bx},${top} ${bx + rad},${top}H${bx + bw - rad}Q${bx + bw},${top} ${bx + bw},${top + rad}V${y(0)}Z`);
+          g.append('rect').attr('x', bx - 2).attr('y', m.t).attr('width', bw + 4).attr('height', panelH - m.b - m.t).style('fill', 'transparent')
+            .on('pointerenter pointermove', (ev) => {
+              const [px, py] = d3.pointer(ev, el);
+              tip.style('display', null).html('');
+              tip.append('div').append('b').text(`${app.name} · ${cli.name} · level ${lv}`);
+              tip.append('div').text(`${Number(r.wall_s).toFixed(0)} s · ${Number(r.calls)} model calls`);
+              tip.append('div').text(`${fmtK(Number(r.fresh_tok))} fresh · ${fmtK(Number(r.total_tok))} total tokens`);
+              const tw = tip.node().offsetWidth;
+              tip.style('left', `${Math.min(Math.max(0, px + 12), el.clientWidth - tw)}px`).style('top', `${py + 12}px`);
+            })
+            .on('pointerleave', () => tip.style('display', 'none'));
+        });
+      });
+    });
+  };
+  dash.draw('chart-time', (el) => window.BX_bars(el, 'wall_s', (v) => d3.format('~s')(v), 'Seconds'));
+  dash.draw('chart-tok', (el) => window.BX_bars(el, 'fresh_tok', (v) => window.BX_fmtK(v), 'Fresh tokens'));
+</script>
+
+<script>
+  // Gallery of renders: rows = app × CLI, columns = level.
+  dash.draw('gallery', (el) => {
+    const d = dash.data('runs');
+    el.replaceChildren();
+    if (d.status === 'error') { el.textContent = 'The gallery could not load its data.'; return; }
+    if (d.status !== 'ok') { el.textContent = '—'; return; }
+    const add = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; };
+    el.append(add('div', 'gh', ''));
+    window.BX_LEVELS.forEach((lv) => el.append(add('div', 'gh', `Level ${lv}`)));
+    window.BX_APPS.forEach((app, ai) => {
+      window.BX_CLIS.forEach((cli) => {
+        const head = add('div', 'gr');
+        const a = add('div', 'app');
+        const sw = add('i', `sw ${app.key}`); a.append(sw, document.createTextNode(' ' + app.name));
+        head.append(a, add('div', 'cli', cli.name));
+        el.append(head);
+        window.BX_LEVELS.forEach((lv) => {
+          const r = d.data.find((q) => q.cli === cli.key && q.tool === app.key && Number(q.level) === lv);
+          const box = add('div', 'shot');
+          if (r && r.ok === 'True' && r.render && r.render.startsWith('/_blob/')) {
+            const img = document.createElement('img');
+            img.src = r.render; img.alt = `${app.name} level ${lv} part built with ${cli.name}`; img.loading = 'lazy';
+            box.append(img, add('div', 'cap', `${Number(r.wall_s).toFixed(0)} s · ${window.BX_fmtK(Number(r.fresh_tok))} tok`));
+          } else {
+            box.append(add('div', 'none', 'no part'));
+          }
+          el.append(box);
+        });
+      });
+    });
+  });
+</script>
+
+<script>
+  dash.draw('rows', (tb) => {
+    const d = dash.data('runs');
+    tb.replaceChildren();
+    if (d.status !== 'ok') return;
+    const appName = (k) => window.BX_APPS.find((a) => a.key === k).name;
+    const cliName = (k) => window.BX_CLIS.find((c) => c.key === k).name;
+    const n0 = d3.format(',.0f');
+    d.data.forEach((r) => {
+      const tr = document.createElement('tr');
+      const cells = [cliName(r.cli), appName(r.tool), r.level, n0(r.wall_s), r.calls, n0(r.fresh_tok), n0(r.total_tok), n0(r.output_tok),
+        n0(r.triangles), n0(r.volume_mm3), r.size_mm, r.watertight === 'True' ? 'yes' : 'no', r.step === 'True' ? 'yes' : 'no'];
+      cells.forEach((c) => { const td = document.createElement('td'); td.textContent = c ?? ''; tr.append(td); });
+      tr.dataset.key = r.run;
+      tb.append(tr);
+    });
+  });
+</script>

@@ -1,0 +1,25 @@
+done claude sculta p1-simple rc=0 wall=22.2s
+done claude blender p1-simple rc=0 wall=36.0s
+done claude solidcraft p1-simple rc=0 wall=56.8s
+done agy sculta p1-simple rc=0 wall=14.6s
+done agy blender p1-simple rc=0 wall=21.8s
+done agy solidcraft p1-simple rc=0 wall=28.3s
+done claude sculta p2-medium rc=0 wall=136.6s
+done claude blender p2-medium rc=0 wall=145.1s
+done claude solidcraft p2-medium rc=0 wall=184.1s
+done agy sculta p2-medium rc=0 wall=40.4s
+done agy blender p2-medium rc=0 wall=103.3s
+done agy solidcraft p2-medium rc=0 wall=122.5s
+done claude sculta p3-complex rc=0 wall=144.8s
+done claude blender p3-complex rc=0 wall=168.9s
+done claude solidcraft p3-complex rc=0 wall=184.3s
+done agy sculta p3-complex rc=0 wall=142.7s
+done agy blender p3-complex rc=0 wall=129.0s
+done agy solidcraft p3-complex rc=0 wall=105.0s
+done claude sculta p4-advanced rc=0 wall=250.8s
+done claude blender p4-advanced rc=0 wall=278.5s
+done claude solidcraft p4-advanced rc=0 wall=250.3s
+done agy sculta p4-advanced rc=0 wall=156.1s
+done agy blender p4-advanced rc=3 wall=208.1s
+done agy solidcraft p4-advanced rc=3 wall=4.2s
+ALL DONE

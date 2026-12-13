@@ -1,0 +1,9 @@
+Use Blender, through its MCP server "blender", to build the 3D-printable part below. Do all modelling, checking and export with that MCP server's tools; do not use the shell or any other CAD tool. Write output files to this folder: /home/ntmb/Documents/3D/duo-cad-benchmark/runs/claude-blender-p1-simple
+
+Level 1 (simple). Model a solid ledge spacer block: a rectangular block SHIFT deep (front to back) x 100 wide x 8 tall, with all vertical edges rounded R2. It sits against the car's ledge and the phone's bottom end rests against it.
+
+Context (all values in mm):
+- Phone: iPhone Duo, charged FOLDED, lying back-down in portrait. Folded body 84.10 wide x 117.80 long x 11.30 thick, plan-view corner radius ~11.5. MagSafe/Qi coil centre is 56.5 from the phone's bottom edge, centred left-right. USB-C port is centred on the bottom end. Volume buttons on the top end, 44-58 from the left. Side button and Camera Control on the right long side, centred ~43 from the top.
+- Car: Tesla Model Y Juniper AWD (2025, European), centre-console wireless pad. Phones lie in a sloped slot, bottom end resting against a front ledge. Slot is about 108 wide. The car's coil sits ~20 further from the ledge than the Duo's coil, so the part must shift the phone SHIFT = 20 away from the ledge.
+- Rules: never put material inside a 64 diameter circle around the phone's coil; nothing may lift the phone more than 1 at the coil. 0.5 clearance per side around the phone. FDM print in PETG, 0.4 nozzle: walls >= 1.6, no overhangs over 45 deg in print orientation, flat face down. Make SHIFT and SLOT_W top-level parameters.
+- Output: export the finished part(s) to the current working directory as STL (named part.stl, or part_a.stl/part_b.stl for multi-part) and also as STEP if the tool can write STEP. The mesh must be watertight. Finish with a short report: overall size, volume, and anything you could not do.

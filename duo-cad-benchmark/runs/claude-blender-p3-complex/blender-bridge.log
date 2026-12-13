@@ -1,0 +1,7 @@
+MCP server started on localhost:9876, press Ctrl+C to exit.
+02:26.975  io.stl           | WARNING Removed 228 duplicate triangles during import
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:31:17)
+Timer 'STL Export' took 1.86 ms
+Timer 'STL Import' took 5.82 ms
+Timer 'STL Export' took 2.04 ms
+Timer 'STL Import' took 4.18 ms

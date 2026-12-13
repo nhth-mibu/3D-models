@@ -1,0 +1,54 @@
+units("mm")
+# Adjustable spacer kit. X = across, Y = front (ledge, y=0) to back, Z = up.
+# ---- top-level parameters ----
+SHIFT = 20          # intended slider position (12..30, step 2). Set physically; does not change either part.
+SLOT_W = 108        # car slot width
+FIT = 0.25          # dovetail clearance per side, perpendicular to flank
+RAIL_W = SLOT_W - 2
+RAIL_D = 40
+RAIL_H = 4
+CH_W = 60
+CH_D = 2.4
+FL = RAIL_H - CH_D                 # channel floor z
+K = 1/tan(60*pi/180)
+hb = RAIL_W/2
+RB = 12
+RF = 4
+COIL_FROM_BOTTOM = 56.5
+
+# ---- Part A: base rail ----
+n = 24
+_outline = [(hb-RF + RF*cos(-pi/2 + pi/2*i/n), RF + RF*sin(-pi/2 + pi/2*i/n)) for i in range(n+1)] + [(hb-RB + RB*cos(pi/2*i/n), RAIL_D-RB + RB*sin(pi/2*i/n)) for i in range(n+1)] + [(-hb+RB + RB*cos(pi/2 + pi/2*i/n), RAIL_D-RB + RB*sin(pi/2 + pi/2*i/n)) for i in range(n+1)] + [(-hb+RF + RF*cos(pi + pi/2*i/n), RF + RF*sin(pi + pi/2*i/n)) for i in range(n+1)]
+_plate = extrude2d(_outline, 0, RAIL_H)
+_ch = extrude2d([(-CH_W/2, FL), (CH_W/2, FL), (CH_W/2 - (CH_D+1)*K, RAIL_H+1), (-CH_W/2 + (CH_D+1)*K, RAIL_H+1)], -RAIL_D-2, 2) | rot(90,0,0)
+_half = cyl(0.8, CH_W, segs=48, axis=x) | cut(box(CH_W+2, 3, 2, at=(0,0,1)))
+_rail = _plate | cut(_ch) | cut(_half, at=[(0, 12+2*i, FL) for i in range(10)])
+# 64 dia keep-out around the coil at the most forward position (12)
+_rail = _rail | cut(cyl(32.1, 12, segs=128, at=(0, 12+COIL_FROM_BOTTOM, 2)))
+_nums = [text3d("" + (12+4*i), height=3, depth=0.5) | move(46, 12+4*i, RAIL_H-0.1) for i in range(5)]
+part_a = _rail | add(union(_nums))
+
+# ---- Part B: sliding stop (local y=0 = wall back face) ----
+LEN = 20
+WALL_T = 3
+WALL_W = 70
+WALL_H = 10
+WZ = RAIL_H + FIT                  # wall underside
+TOP = RAIL_H - 0.5                 # slider top behind wall
+bw = CH_W/2 - FIT/sin(60*pi/180)   # slider half width at floor
+_front = extrude2d([(-bw,FL),(bw,FL),(bw-(WZ-FL)*K,WZ),(WALL_W/2,WZ),(WALL_W/2,WZ+WALL_H),(-WALL_W/2,WZ+WALL_H),(-WALL_W/2,WZ),(-bw+(WZ-FL)*K,WZ)], 0, WALL_T) | rot(90,0,0)
+_back = extrude2d([(-bw,FL),(bw,FL),(bw-(TOP-FL)*K,TOP),(-bw+(TOP-FL)*K,TOP)], -(LEN-WALL_T), 0) | rot(90,0,0)
+_stop = _front | add(_back)
+_stop = _stop | cut(box(14, WALL_T+2, 6, at=(0, -WALL_T/2, WZ+WALL_H/2)))   # cable slot
+# detent tongue: root x=-5, free end x=+5, 1.2 thick, 8 wide in y
+TT = 1.2
+GAP = 0.8
+TW = 8
+zt = FL + TT
+_stop = _stop | cut(box(10.8, LEN, 4, at=(0.4, LEN/2, zt+2)))
+_stop = _stop | cut(box(10.8, LEN, 6, at=(0.4, TW-WALL_T+LEN/2, FL+1)))
+_stop = _stop | cut(box(10.8, WALL_T+1, GAP, at=(0.4, -WALL_T/2-0.5+0.001, zt+GAP/2)))
+_stop = _stop | cut(box(0.8, TW+1, 3, at=(5.4, -WALL_T+TW/2-0.5, zt+GAP-1.5)))
+_bump = cyl(0.7, 4, segs=48, axis=x) | cut(box(6, 3, 2, at=(0,0,1)))
+_stop = _stop | add(_bump, at=(3, 0, FL+0.001))
+part_b = _stop | rot(90,0,0) | align_z0(0)   # print orientation: wall front face down

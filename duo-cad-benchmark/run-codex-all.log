@@ -1,0 +1,13 @@
+done codex sculta p1-simple rc=0 wall=17.9s
+done codex blender p1-simple rc=0 wall=28.0s
+done codex solidcraft p1-simple rc=0 wall=37.7s
+done codex sculta p2-medium rc=0 wall=59.7s
+done codex blender p2-medium rc=0 wall=89.6s
+done codex solidcraft p2-medium rc=0 wall=98.4s
+done codex sculta p3-complex rc=0 wall=133.1s
+done codex blender p3-complex rc=0 wall=97.1s
+done codex solidcraft p3-complex rc=0 wall=137.8s
+done codex sculta p4-advanced rc=0 wall=121.5s
+done codex blender p4-advanced rc=0 wall=108.1s
+done codex solidcraft p4-advanced rc=0 wall=138.7s
+CODEX ALL DONE

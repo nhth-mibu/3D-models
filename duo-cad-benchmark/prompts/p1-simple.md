@@ -1,0 +1,1 @@
+Level 1 (simple). Model a solid ledge spacer block: a rectangular block SHIFT deep (front to back) x 100 wide x 8 tall, with all vertical edges rounded R2. It sits against the car's ledge and the phone's bottom end rests against it.
