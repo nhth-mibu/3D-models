@@ -6,3 +6,4 @@ Each design folder has the parametric `.sculta` source plus `.step` (preferred),
 | Folder | What |
 |---|---|
 | [duo-tesla-stand](duo-tesla-stand/) | Eight stand/spacer designs that let a folded iPhone Duo charge on the Tesla Model Y Juniper (2025) wireless pad |
+| [sculta-viewer](sculta-viewer/) | Desktop app to edit, run, view and export Sculta scripts (Rust + iced; Mac, Windows, Linux) |

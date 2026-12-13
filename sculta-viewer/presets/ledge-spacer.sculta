@@ -1,0 +1,39 @@
+units("mm")
+# ---- Parameters ------------------------------------------------------------
+SHIFT = 20        # how far the phone's bottom end is pushed away from the ledge
+CLR   = 0.5       # clearance per side around the phone
+WIDTH = 100       # overall width of the spacer (phone 84.1 + 2 x ~8 guides)
+H     = 8.0       # height of the main spacer body (phone is 11.3 thick)
+GH    = 4.0       # height of the side guides (<= 4)
+GL    = 24.0      # guide length along the phone side, past the phone's bottom end
+# ---- Phone (folded iPhone Duo) ---------------------------------------------
+PW = 84.1
+PR = 11.5
+# ---- Derived ---------------------------------------------------------------
+PKW = PW + 2 * CLR          # pocket width
+PKR = PR + CLR              # pocket corner radius
+L   = SHIFT + GL            # overall depth (ledge -> guide tips)
+YC  = SHIFT + PKR           # end of the full-height corner cup
+USBW = 14.0                 # USB-C cable notch width
+USBZ = 2.0                  # notch floor thickness
+PADD = 0.8                  # depth of underside recess for silicone/felt pad
+# side profile (Y = away from ledge, Z = up), extruded across X
+_prof = [(0,0), (L,0), (L,GH-1), (L-1,GH), (YC+(H-GH),GH), (YC,H), (1,H), (0,H-1)]
+_body = extrude2d(_prof, -WIDTH/2, WIDTH/2) | rot(90,0,0) | rot(0,0,90)
+LEAN = 4.0                  # phone-facing wall leans back to match the phone's ~3.2 deg tilt
+_pocket = union([box(PKW - 2*PKR, 80, 40, at=(0, 40, 0)),
+           box(PKW, 80, 40, at=(0, PKR + 40, 0)),
+           cyl(PKR, 40, segs=96, at=(-(PKW/2 - PKR), PKR, 0)),
+           cyl(PKR, 40, segs=96, at=( (PKW/2 - PKR), PKR, 0))])
+  | rot(LEAN, 0, 0) | move(0, SHIFT, 0)
+_usb = box(USBW, SHIFT + 4, 20) | bevel(vertical, 2, segs=6) | align(y, max, SHIFT + 2) | align(z, min, USBZ)
+FW = WIDTH/2 - 4 - (USBW/2 + 3)           # width of each felt recess
+_felt1 = box(FW, SHIFT - 5, 2 * PADD) | bevel(vertical, 2, segs=6) | align(y, min, 2.5) | align(z, center, 0)
+_felt = [_felt1 | move(-(USBW/2 + 3 + FW/2), 0, 0), _felt1 | move(USBW/2 + 3 + FW/2, 0, 0)]
+_plan = box(WIDTH, L, 3*H) | bevel(vertical, 4, segs=8) | align(y, min, 0)
+spacer = _body
+  | intersect(_plan)
+  | cut(_pocket)
+  | cut(_usb)
+  | cut(_felt)
+  | mat("petg", color=(0.95, 0.55, 0.15), roughness=0.6)

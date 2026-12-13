@@ -1,0 +1,55 @@
+# Sculta Viewer
+
+A small desktop playground for [Sculta](https://github.com/wrong-nebula/sculta) scripts, written in Rust with [iced](https://iced.rs).
+It does what the browser playground does, offline:
+
+- Edit a `.sculta` script (syntax-coloured), open and save files, or drop a file on the window
+- Presets: Sculta examples plus two of the Duo Tesla stands
+- **Run** (`Ctrl/Cmd+Enter`) and see every part in 3D
+- Smooth, flat and wireframe shading
+- Orbit (drag), pan (Shift+drag or right-drag), zoom (scroll), reset (double-click)
+- Run log with part sizes, triangle counts and watertight check
+- Export the scene as STEP, 3MF, STL, OBJ or GLB
+
+Shortcuts: `Ctrl/Cmd+O` open, `Ctrl/Cmd+S` save, `Ctrl/Cmd+Shift+S` save as.
+You can also start it with a file: `sculta-viewer path/to/model.sculta`.
+Scripts that import files can read them from the script's own folder.
+
+## Download
+
+GitHub builds it whenever something under `sculta-viewer/` changes on `main`
+(pushing only 3D models never starts a build). Get the newest build from the
+[Sculta Viewer (latest)](https://github.com/nhth-mibu/3D-models/releases/tag/sculta-viewer-latest) release:
+
+| Platform | File |
+| --- | --- |
+| macOS, Apple silicon | `sculta-viewer-macos-arm64.zip` (contains `Sculta Viewer.app`) |
+| Windows x64 | `sculta-viewer-windows-x64.zip` |
+| Linux x64 | `sculta-viewer-linux-x64.tar.gz` |
+
+The apps aren't signed by Apple or Microsoft, so the first launch needs one extra step:
+
+- **macOS:** right-click the app, choose Open, then Open again. Or run `xattr -dr com.apple.quarantine "Sculta Viewer.app"`.
+- **Windows:** in the SmartScreen box, click *More info*, then *Run anyway*.
+
+## Build it yourself
+
+Needs Rust 1.88 or newer.
+
+```sh
+cd sculta-viewer
+cargo run --release -- ../duo-tesla-stand/1-ledge-spacer/ledge-spacer.sculta
+```
+
+On Linux you need the usual desktop libraries (`libxkbcommon-x11-0`, and Vulkan or OpenGL drivers;
+without a GPU it falls back to software rendering).
+
+## How it works
+
+The Sculta engine (`sculta-core`, `sculta-lang`) is linked in directly, pinned to a commit
+in `Cargo.toml`. Scripts run on a background thread. The 3D view is drawn by a small CPU
+rasterizer (`src/render.rs`), so there is no GPU code to maintain and it works on any iced backend.
+
+## Licence
+
+GPL-3.0-or-later, the same as Sculta, which it links to.

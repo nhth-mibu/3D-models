@@ -1,0 +1,119 @@
+name: Sculta Viewer
+
+# Builds only when the viewer itself changes. Pushing 3D models never runs this.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "sculta-viewer/**"
+      - ".github/workflows/sculta-viewer.yml"
+  pull_request:
+    paths:
+      - "sculta-viewer/**"
+      - ".github/workflows/sculta-viewer.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sculta-viewer-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: sculta-viewer
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x64
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - name: windows-x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - name: macos-arm64
+            os: macos-14
+            target: aarch64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: sculta-viewer
+
+      - name: Test
+        run: cargo test --release --target ${{ matrix.target }}
+
+      - name: Build
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p dist/sculta-viewer
+          cp target/${{ matrix.target }}/release/sculta-viewer dist/sculta-viewer/
+          cp README.md dist/sculta-viewer/
+          tar -C dist -czf dist/sculta-viewer-${{ matrix.name }}.tar.gz sculta-viewer
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/sculta-viewer | Out-Null
+          Copy-Item target/${{ matrix.target }}/release/sculta-viewer.exe dist/sculta-viewer/
+          Copy-Item README.md dist/sculta-viewer/
+          Compress-Archive -Path dist/sculta-viewer -DestinationPath dist/sculta-viewer-${{ matrix.name }}.zip
+
+      - name: Package (macOS app)
+        if: runner.os == 'macOS'
+        run: |
+          APP="dist/Sculta Viewer.app"
+          mkdir -p "$APP/Contents/MacOS"
+          cp target/${{ matrix.target }}/release/sculta-viewer "$APP/Contents/MacOS/"
+          VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          sed "s/__VERSION__/$VERSION/" packaging/Info.plist > "$APP/Contents/Info.plist"
+          codesign --force --deep -s - "$APP"
+          (cd dist && ditto -c -k --keepParent "Sculta Viewer.app" sculta-viewer-${{ matrix.name }}.zip)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sculta-viewer-${{ matrix.name }}
+          path: |
+            sculta-viewer/dist/*.zip
+            sculta-viewer/dist/*.tar.gz
+
+  release:
+    # Keep one always-current download page for the latest viewer on main.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: sculta-viewer-latest
+          name: Sculta Viewer (latest)
+          prerelease: true
+          make_latest: false
+          body: |
+            Latest build of the Sculta desktop viewer from `main` (commit ${{ github.sha }}).
+            - macOS (Apple silicon): `sculta-viewer-macos-arm64.zip`
+            - Windows x64: `sculta-viewer-windows-x64.zip`
+            - Linux x64: `sculta-viewer-linux-x64.tar.gz`
+          files: dist/*
