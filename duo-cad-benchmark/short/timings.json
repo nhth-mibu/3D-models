@@ -1,0 +1,195 @@
+[
+ {
+  "id": "hook",
+  "start": 0.35,
+  "end": 8.865,
+  "lines": [
+   {
+    "text": "Three CAD apps. Three AI agents. Thirty-six 3D prints.",
+    "start": 0.35,
+    "end": 5.336
+   },
+   {
+    "text": "Which app is the quickest, and which AI should drive it?",
+    "start": 5.676,
+    "end": 8.245
+   }
+  ]
+ },
+ {
+  "id": "task",
+  "start": 8.865,
+  "end": 26.277,
+  "lines": [
+   {
+    "text": "The job: a charging spacer for the iPhone Duo on the Tesla Model Y Juniper wireless pad.",
+    "start": 8.865,
+    "end": 14.509
+   },
+   {
+    "text": "It shifts the phone twenty millimetres, so its coil lines up with the car's.",
+    "start": 14.929,
+    "end": 19.27
+   },
+   {
+    "text": "Four versions, from a simple block to a two-part adjustable kit with a dovetail rail and snap-in detents.",
+    "start": 19.57,
+    "end": 25.557
+   }
+  ]
+ },
+ {
+  "id": "apps",
+  "start": 26.277,
+  "end": 37.084,
+  "lines": [
+   {
+    "text": "The apps: Sculta, a tiny Rust modelling engine.",
+    "start": 26.277,
+    "end": 29.772
+   },
+   {
+    "text": "Blender, through its official MCP server.",
+    "start": 30.072,
+    "end": 32.808
+   },
+   {
+    "text": "And SolidCraft, an open-source parametric CAD.",
+    "start": 33.188,
+    "end": 36.424
+   }
+  ]
+ },
+ {
+  "id": "ais",
+  "start": 37.084,
+  "end": 48.2,
+  "lines": [
+   {
+    "text": "The AIs: Claude Code and Antigravity, both running Claude Sonnet 5.5.",
+    "start": 37.084,
+    "end": 43.246
+   },
+   {
+    "text": "And Codex CLI, running GPT 6.2.",
+    "start": 43.626,
+    "end": 47.42
+   }
+  ]
+ },
+ {
+  "id": "quality",
+  "start": 48.2,
+  "end": 56.274,
+  "lines": [
+   {
+    "text": "First, the good news. All thirty-six runs finished, and every single part came out watertight and ready to print.",
+    "start": 48.2,
+    "end": 55.654
+   }
+  ]
+ },
+ {
+  "id": "speed",
+  "start": 56.274,
+  "end": 74.79,
+  "lines": [
+   {
+    "text": "Speed. Averaged over every run, Sculta was the quickest, at one hundred and three seconds per part.",
+    "start": 56.274,
+    "end": 62.232
+   },
+   {
+    "text": "Blender followed at one sixteen, and SolidCraft trailed at one twenty-eight.",
+    "start": 62.562,
+    "end": 66.757
+   },
+   {
+    "text": "SolidCraft works one command at a time, so its agents needed about twenty-six calls per part. Blender needed eight.",
+    "start": 67.097,
+    "end": 74.07
+   }
+  ]
+ },
+ {
+  "id": "tokens",
+  "start": 74.79,
+  "end": 84.524,
+  "lines": [
+   {
+    "text": "Tokens tell the same story. SolidCraft burned almost nine hundred thousand tokens per part.",
+    "start": 74.79,
+    "end": 80.136
+   },
+   {
+    "text": "That's more than double Sculta, and over three times Blender.",
+    "start": 80.476,
+    "end": 83.864
+   }
+  ]
+ },
+ {
+  "id": "best",
+  "start": 84.524,
+  "end": 113.639,
+  "lines": [
+   {
+    "text": "So which AI drives each app best?",
+    "start": 84.524,
+    "end": 87.067
+   },
+   {
+    "text": "On Sculta, Codex wins, at eighty-three seconds and just fifteen thousand fresh tokens.",
+    "start": 87.487,
+    "end": 93.197
+   },
+   {
+    "text": "On Blender, Codex again, at eighty-one seconds. The fastest pairing in the whole test.",
+    "start": 93.497,
+    "end": 98.92
+   },
+   {
+    "text": "On SolidCraft, Codex is still quickest, at one hundred and three seconds, but it needed over forty tool calls per part.",
+    "start": 99.3,
+    "end": 106.102
+   },
+   {
+    "text": "And between the two Sonnet agents, Antigravity beat Claude Code on every app, in both time and tokens.",
+    "start": 106.562,
+    "end": 112.859
+   }
+  ]
+ },
+ {
+  "id": "verdict",
+  "start": 113.639,
+  "end": 127.332,
+  "lines": [
+   {
+    "text": "The verdict.",
+    "start": 113.639,
+    "end": 114.257
+   },
+   {
+    "text": "Quickest app: Sculta.",
+    "start": 114.557,
+    "end": 116.129
+   },
+   {
+    "text": "Fastest combo: Blender with Codex.",
+    "start": 116.509,
+    "end": 119.212
+   },
+   {
+    "text": "Most efficient AI: Codex CLI, on every app.",
+    "start": 119.672,
+    "end": 123.547
+   },
+   {
+    "text": "Which one would you print with? The full data is on GitHub.",
+    "start": 123.877,
+    "end": 126.712
+   }
+  ]
+ }
+]

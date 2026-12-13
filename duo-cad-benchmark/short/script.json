@@ -1,0 +1,84 @@
+{
+  "voice": "am_michael",
+  "speed": 1.08,
+  "scenes": [
+    {
+      "id": "hook",
+      "lines": [
+        "Three CAD apps. Three AI agents. Thirty-six 3D prints.",
+        "Which app is the quickest, and which AI should drive it?"
+      ]
+    },
+    {
+      "id": "task",
+      "lines": [
+        "The job: a charging spacer for the iPhone Duo on the Tesla Model Y Juniper wireless pad.",
+        "It shifts the phone twenty millimetres, so its coil lines up with the car's.",
+        "Four versions, from a simple block to a two-part adjustable kit with a dovetail rail and snap-in detents."
+      ]
+    },
+    {
+      "id": "apps",
+      "lines": [
+        "The apps: Sculta, a tiny Rust modelling engine.",
+        "Blender, through its official MCP server.",
+        "And SolidCraft, an open-source parametric CAD."
+      ]
+    },
+    {
+      "id": "ais",
+      "lines": [
+        "The AIs: Claude Code and Antigravity, both running Claude Sonnet 5.5.",
+        "And Codex CLI, running GPT 6.2."
+      ]
+    },
+    {
+      "id": "quality",
+      "lines": [
+        "First, the good news. All thirty-six runs finished, and every single part came out watertight and ready to print."
+      ]
+    },
+    {
+      "id": "speed",
+      "lines": [
+        "Speed. Averaged over every run, Sculta was the quickest, at one hundred and three seconds per part.",
+        "Blender followed at one sixteen, and SolidCraft trailed at one twenty-eight.",
+        "SolidCraft works one command at a time, so its agents needed about twenty-six calls per part. Blender needed eight."
+      ]
+    },
+    {
+      "id": "tokens",
+      "lines": [
+        "Tokens tell the same story. SolidCraft burned almost nine hundred thousand tokens per part.",
+        "That's more than double Sculta, and over three times Blender."
+      ]
+    },
+    {
+      "id": "best",
+      "lines": [
+        "So which AI drives each app best?",
+        "On Sculta, Codex wins, at eighty-three seconds and just fifteen thousand fresh tokens.",
+        "On Blender, Codex again, at eighty-one seconds. The fastest pairing in the whole test.",
+        "On SolidCraft, Codex is still quickest, at one hundred and three seconds, but it needed over forty tool calls per part.",
+        "And between the two Sonnet agents, Antigravity beat Claude Code on every app, in both time and tokens."
+      ]
+    },
+    {
+      "id": "verdict",
+      "lines": [
+        "The verdict.",
+        "Quickest app: Sculta.",
+        "Fastest combo: Blender with Codex.",
+        "Most efficient AI: Codex CLI, on every app.",
+        "Which one would you print with? The full data is on GitHub."
+      ]
+    }
+  ],
+  "say": {
+    "Sonnet 5.5": "Sonnet, five point five",
+    "Sculta": "Skulta",
+    "SolidCraft": "Solid Craft",
+    "detents": "dee-tents",
+    "Sonnet": "Sonnit"
+  }
+}
